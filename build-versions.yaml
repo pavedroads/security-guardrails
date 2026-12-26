@@ -1,6 +1,6 @@
 # The versions of the shared build that count. Whatever another version signed or checked is not ours.
 # Security adds one here, after comparing its commit with main of the repository platform-workflows.
 # Nobody takes one away while something that it signed still runs: a program that stops would not come back.
-app: [v1.0.0, v1.0.1, v1.1.0, v1.3.0, v1.3.1, v1.3.2, v1.3.3]
-tool: [v1.3.0, v1.3.1, v1.3.2, v1.3.3]
-repository: [v1.3.0, v1.3.1, v1.3.2, v1.3.3]
+app: [v1.0.0, v1.0.1, v1.1.0, v1.3.0, v1.3.1, v1.3.2, v1.3.3, v1.4.0]
+tool: [v1.3.0, v1.3.1, v1.3.2, v1.3.3, v1.4.0]
+repository: [v1.3.0, v1.3.1, v1.3.2, v1.3.3, v1.4.0]
