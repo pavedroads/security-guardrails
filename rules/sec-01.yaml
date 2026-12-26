@@ -4,8 +4,8 @@ name: sec-01
 owner: security
 purpose: Nothing runs that somebody else built and slipped in
 says: Only images that carry our signature
-version: 1
-checked: [pull-request, start, every-day]
+version: 2
+checked: [pull-request, staging, release, start, every-day]
 helpsWith: [PCI DSS 6.5.4]
 blocksFrom: 2026-12-25
 test: tests/sec-01.yaml

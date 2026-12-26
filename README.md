@@ -4,11 +4,11 @@ Ten rules with a test each, and the service that asks for a yes. What it promise
 
 The rules are files. The yes is given by a person, with a second factor, on a machine of its own.
 
-![The ten rules of Security, and the six places where they are checked: at your pull request, in staging, before a release, at each start, while a program runs, and every day. Each rule is checked every day, and most of them say no long before production. From two rules nobody gets an exception.](docs/drawings/ten-rules.png)
+![The ten rules of Security, and the six places where they are checked: at your pull request, in staging, before a release, at each start, while a program runs, and every day. Most of them say no long before production. For two of them nobody can ask for an exception.](docs/drawings/ten-rules.png)
 
 *Its source is [ten-rules.drawio](docs/drawings/ten-rules.drawio), and [this is how to change it](https://pavedroads.github.io/company-handbook/do/change-a-drawing/).*
 
-**Not there yet:** the yes of a real person. So far invented people say it, with keys for trying, and each of them is called a rehearsal. GitHub asks for our check in the five apps and in `platform-deployments`, and not yet in the other repositories. The clusters take nothing from our versions yet: they read `blocked.yaml` from `main`.
+**Not there yet:** the yes of a real person. So far invented people say it, with keys for trying, and each of them is called a rehearsal. GitHub asks for our check in the five apps and in `platform-deployments`, and not yet in the other repositories. The clusters take nothing from our versions yet: they read `blocked.yaml` from `main`. And no program looks at SEC-05, SEC-06 and SEC-07 every day yet.
 
 This repository belongs to Security. It is one of several that make up [Paved Roads](https://github.com/pavedroads), a small and complete example of a developer platform. Licence: [MIT](LICENSE).
 

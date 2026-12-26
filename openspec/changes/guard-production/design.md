@@ -53,7 +53,7 @@ Only these pass without a yes from anybody else, and only when Pave opened them:
 
 **One card, one list of cases, three programs.** The command checks files, Kyverno stands in the cluster, Porthos (our scanner) and a small program make the daily round. Looked at: one language for all, but then the command needs a cluster.
 
-![The ten rules of Security, and the six places where they are checked: at your pull request, in staging, before a release, at each start, while a program runs, and every day. Each rule is checked every day, and most of them say no long before production. From two rules nobody gets an exception.](../../../docs/drawings/ten-rules.png)
+![The ten rules of Security, and the six places where they are checked: at your pull request, in staging, before a release, at each start, while a program runs, and every day. Most of them say no long before production. For two of them nobody can ask for an exception.](../../../docs/drawings/ten-rules.png)
 
 ## Risks / Trade-offs
 
