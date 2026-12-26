@@ -7,6 +7,7 @@ context: |
   Write plain, short English that somebody new understands. Say app, component, alarm, approver, run record.
   A spec says what is true when it is built. There are no stages: tasks follow what leans on what.
   People are counted, never accounts. An agent never says yes.
+  docs/drawings/ holds the drawings of the README. Look at them first: they show what is here, and who calls whom.
 
 references:
   - {id: company-specs, remote: "https://github.com/pavedroads/company-specs.git"}
@@ -20,3 +21,4 @@ rules:
   tasks:
     - Every task says how we know that it is done
     - What nobody has tried yet comes first
+    - A change that makes a drawing in docs/drawings/ wrong has a step that mends it, source and picture

@@ -4,6 +4,10 @@ Ten rules with a test each, and the service that asks for a yes. What it promise
 
 The rules are files. The yes is given by a person, with a second factor, on a machine of its own.
 
+![The ten rules of Security, and the six places where they are checked: at your pull request, in staging, before a release, at each start, while a program runs, and every day. Each rule is checked every day, and most of them say no long before production. From two rules nobody gets an exception.](docs/drawings/ten-rules.png)
+
+*Its source is [ten-rules.drawio](docs/drawings/ten-rules.drawio), and [this is how to change it](https://pavedroads.github.io/company-handbook/do/change-a-drawing/).*
+
 **Not there yet:** the yes of a real person. So far invented people say it, with keys for trying, and each of them is called a rehearsal. GitHub asks for our check in the five apps and in `platform-deployments`, and not yet in the other repositories. The clusters take nothing from our versions yet: they read `blocked.yaml` from `main`.
 
 This repository belongs to Security. It is one of several that make up [Paved Roads](https://github.com/pavedroads), a small and complete example of a developer platform. Licence: [MIT](LICENSE).
@@ -22,6 +26,10 @@ This repository belongs to Security. It is one of several that make up [Paved Ro
 | `approval/` | the program `pave-approval`: its page, the check `approval` on GitHub, the permits, and the look at everything from outside |
 
 ## Who says yes
+
+![A new version of an app goes to production. Pave opens a pull request, an approver says yes on the page of the approval machine, and that machine signs a permit and sets a check on GitHub. GitHub merges only with the check, and production starts the app only with the permit.](docs/drawings/one-yes.png)
+
+*Its source is [one-yes.drawio](docs/drawings/one-yes.drawio), and [this is how to change it](https://pavedroads.github.io/company-handbook/do/change-a-drawing/).*
 
 `pave-approval` runs on a machine of its own. It reads each open pull request from GitHub, works out who has to say yes, and sets the check `approval`. The link in the check leads to its page. There a person sees what will change, and answers with a passkey. The key signs exactly the lines on the page. "Approve" on GitHub counts as a comment. Whoever comes back later finds at the same address what a yes was given to, who gave it and when.
 

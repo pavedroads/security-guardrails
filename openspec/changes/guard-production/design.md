@@ -4,6 +4,8 @@
 
 Security owns this repository, and the code of `pave-approval` in it. That runs on a machine of its own, with a key service beside it (`platform-clusters/approval-machine`).
 
+![A new version of an app goes to production. Pave opens a pull request, an approver says yes on the page of the approval machine, and that machine signs a permit and sets a check on GitHub. GitHub merges only with the check, and production starts the app only with the permit.](../../../docs/drawings/one-yes.png)
+
 ## Goals / Non-Goals
 
 **Goals:** nobody changes production alone, and nobody has to find a third person. A break-in at Pave or GitHub gives nobody a yes.
@@ -50,6 +52,8 @@ Only these pass without a yes from anybody else, and only when Pave opened them:
 **Permits go into our own store,** because GitHub's registry takes nothing from an App. Only the one for a secret goes to Pave, with the answer. The store only takes additions, so it also keeps the last commits that came through here, and the day when a second real person first counted.
 
 **One card, one list of cases, three programs.** The command checks files, Kyverno stands in the cluster, Porthos (our scanner) and a small program make the daily round. Looked at: one language for all, but then the command needs a cluster.
+
+![The ten rules of Security, and the six places where they are checked: at your pull request, in staging, before a release, at each start, while a program runs, and every day. Each rule is checked every day, and most of them say no long before production. From two rules nobody gets an exception.](../../../docs/drawings/ten-rules.png)
 
 ## Risks / Trade-offs
 
