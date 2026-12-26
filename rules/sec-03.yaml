@@ -4,9 +4,9 @@ name: sec-03
 owner: security
 purpose: Nobody can change production alone, by mistake or on purpose
 says: Somebody else reads every change, then an approver says yes
-version: 1
+version: 2
 limits: {people: 2}
-checked: [pull-request, start, every-day]
+checked: [pull-request, release, start, every-day]
 helpsWith: [PCI DSS 6.2.3.1, PCI DSS 6.5.1, PCI DSS 6.5.4]
 blocksFrom: 2026-12-25
 test: tests/sec-03.yaml

@@ -19,7 +19,7 @@ A task gets its tick when its whole test has passed. Each open one says what is 
 
 ## 2. The rules and the two lists, because the build, Porthos and the clusters read them
 
-- [ ] 2.1 Write the ten cards with their cases, and make a page for each from its card. `checked` says `pull-request, start, every-day` for 01, 03, 05 and 10, `staging, release, every-day` for 02 and 04, `pull-request, start, while-it-runs, every-day` for 06 and 07, and `while-it-runs, every-day` for 08 and 09. The check of `company-specs/rule-card` passes, each test shows one case refused and one passed, and a changed limit shows on the page.
+- [ ] 2.1 Write the ten cards with their cases, and make a page for each from its card. `checked` says `pull-request, staging, release, start, every-day` for 01 and 10, `staging, release, every-day` for 02 and 04, `pull-request, release, start, every-day` for 03, `pull-request, start, every-day` for 05, `pull-request, release, start, while-it-runs, every-day` for 06, the same without `release` for 07, and `while-it-runs, every-day` for 08 and 09. The check of `company-specs/rule-card` passes, each test shows one case refused and one passed, and a changed limit shows on the page.
   - Seen: the ten cards and their cases pass the check of `company-specs`, and the handbook has a page for each. Open: a test that changes a limit and looks at the page.
 - [ ] 2.2 Write `build-versions.yaml` (the versions of `app.yml`, `tool.yml` and `repository.yml` that count) and `blocked.yaml` (a digest and a run record on each line). The test gives the check a version whose commit is not on `main` of `platform-workflows`, a blocked image without a digest, and one with the number of its flaw. See that all three are refused, and that the shared build and Porthos follow both lists.
   - Seen in tests: a branch in place of a version, a blocked image without a digest and one with the number of its flaw are refused, and the shared build and Porthos follow both lists. Open: whether the commit of a version is on `main` of `platform-workflows` is compared by a person, and not by the check.
@@ -82,6 +82,6 @@ A task gets its tick when its whole test has passed. Each open one says what is 
 ## 7. All of it together
 
 - [ ] 7.1 Play the cases in every place that a card names. Make one place too kind on purpose, and see that no package is made. See that the page for the package names the app that would not start again.
-  - Open: it waits for the package of 2.4.
+  - Open: it waits for the package of 2.4. And no program looks at 05, 06 and 07 every day yet, in what runs already.
 - [ ] 7.2 Break it on purpose: get one change into production alone, with a second account, an agent, a fork, a broken Pave, a stolen sign-in, an owner who switches a rule off for three minutes. See that each try is refused, and make a test of each. Somebody who did not build it tries again for a day, as soon as there is such a person.
   - Seen on 25 December: an owner and the App `pave` tried to push to `main`, to merge without the check, to set the check by hand and to move a version. GitHub refused each try. Open: a second account, a fork and a stolen sign-in, and somebody who did not build it and tries for a day.
