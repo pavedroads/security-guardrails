@@ -319,10 +319,13 @@ export class Outside {
       if (row.words.split(' ').some(word => unseen.has(word)) || (unseen.has('no-figures') && row.cluster)) continue
       if (dry || all.some(t => t.key === row.key) || this.#blind.has(row.cluster ?? '') || [...this.#blind].some(app => row.key.startsWith(component('production', `${app}-`))) || at.getTime() - Date.parse(row.last) < wait) continue
       const minutes = Math.max(1, Math.round((Date.parse(row.last) - Date.parse(row.since)) / MINUTE))
-      await github.send('POST', row.repository, `issues/${row.number}/comments`, { body: `It is over since ${clock(row.last)}. It took ${minutes === 1 ? 'a minute' : minutes < 120 ? `${minutes} minutes` : `${Math.round(minutes / 60)} hours`}.` }, RIGHTS)
-      await github.send('PATCH', row.repository, `issues/${row.number}`, { state: 'closed', state_reason: 'completed' }, RIGHTS)
-      this.db.prepare('UPDATE troubles SET ended = ? WHERE key = ?').run(at.toISOString(), row.key)
-      log(`over: ${row.key}: ${row.repository}/${row.number}, ${minutes} min`)
+      // One whose issue or repository is gone can't close, and it holds up no other.
+      try {
+        await github.send('POST', row.repository, `issues/${row.number}/comments`, { body: `It is over since ${clock(row.last)}. It took ${minutes === 1 ? 'a minute' : minutes < 120 ? `${minutes} minutes` : `${Math.round(minutes / 60)} hours`}.` }, RIGHTS)
+        await github.send('PATCH', row.repository, `issues/${row.number}`, { state: 'closed', state_reason: 'completed' }, RIGHTS)
+        this.db.prepare('UPDATE troubles SET ended = ? WHERE key = ?').run(at.toISOString(), row.key)
+        log(`over: ${row.key}: ${row.repository}/${row.number}, ${minutes} min`)
+      } catch (error) { log(`${row.key} stays open: ${(error as Error).message}`) }
     }
   }
 }
