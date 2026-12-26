@@ -123,6 +123,16 @@ describe('The check from outside', () => {
     assert.equal(s.issues('product-api-refunds')[0].state, 'closed')
     assert.deepEqual(s.issues('product-api-refunds')[0].said, ['It is over since 10:10 UTC on 28 December. It took 12 minutes.'])
   })
+  test('one whose repository is gone holds up no other', async t => {
+    const s = await begin(t), other = { state: 'firing', activeAt: '2026-12-28T09:58:00Z', labels: { alertname: 'BlockedImages', alarm: 'many-blocked-calls', tier: 'critical', cluster: 'production' }, annotations: { says: 'Many calls were blocked' } }
+    s.it.alerts.push(FAIL); await s.minutes(1); s.it.alerts.push(other); await s.minutes(1)
+    const [mine] = s.issues('platform-clusters')
+    assert.deepEqual([s.issues('product-api-refunds').length, mine.state], [1, 'open'])
+    s.github.repos.delete('product-api-refunds'); s.it.alerts.length = arrive.length; s.said.length = 0
+    await s.minutes(8)
+    assert.equal(mine.state, 'closed')
+    assert.match(s.said.join('\n'), /^production refunds-api stays open: /m)
+  })
   test('one that comes and goes stays one issue, and takes longer each time before we believe it', async t => {
     const s = await begin(t), quiet: number[] = []
     for (let i = 0; i < 6; i++) {
