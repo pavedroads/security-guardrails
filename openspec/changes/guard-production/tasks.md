@@ -27,6 +27,7 @@ A task gets its tick when its whole test has passed. Each open one says what is 
   - Open: every refusal has its words and its page. The warning on the day before a rule gets stricter is in no test.
 - [ ] 2.4 Put together what goes into the package for the clusters (`platform-clusters/delivery`). See that there is none without the card of SEC-07, and that the signers and keys that count stand in it. Then merge a stricter SEC-07, block an image and open a partner: see that the new package holds these two, and SEC-07 as it was.
   - Open: there is no signed package for the clusters yet. They read the list of blocked images from `main`, and the rules stand in `platform-clusters`.
+- [x] 2.5 Draw the ten rules and the places where each one is checked, and show it at the top of the README. A test compares the drawing with the cards. Seen on 26 December: with one more place on a card, and with a lock too few, the test was red and named the rule.
 
 ## 3. Who has to say yes
 
@@ -52,6 +53,7 @@ A task gets its tick when its whole test has passed. Each open one says what is 
   - Open: with one real account it is played with test keys, so every yes so far is a rehearsal and says so.
 - [ ] 4.5 Write the pages "You are asked for a yes", "Nobody is there" and "My key is gone". See that somebody who did not write them can follow each one without asking.
   - Open: the pages are in the handbook. Nobody who did not write them has followed them yet.
+- [x] 4.6 Draw the way of a yes with its two locks, and show it below "Who says yes". The check of `platform-workflows` looks where each box leads. Seen on 26 December, by hand: it found nothing wrong, and with another name for `approval/desk.ts` it named the old one.
 
 ## 5. The permit, going back and stopping
 

@@ -1,0 +1,307 @@
+<mxfile host="app.diagrams.net" type="device">
+ <diagram id="ten-rules" name="Ten rules, and where each one is checked">
+  <mxGraphModel dx="1200" dy="816" grid="0" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1200" pageHeight="816" background="#FFFFFF" math="0" shadow="0">
+   <root>
+    <object label="" icons="Lucide, https://lucide.dev/license (ISC, Copyright (c) Lucide Icons and Contributors, and for some icons MIT, Copyright (c) 2013-present Cole Bemis)" id="0">
+     <mxCell />
+    </object>
+    <mxCell id="1" parent="0" />
+    <mxCell id="paper" value="" style="rounded=0;fillColor=#FFFFFF;strokeColor=none;locked=1;pointerEvents=0;" vertex="1" parent="1">
+     <mxGeometry x="0" y="0" width="1200" height="816" as="geometry" />
+    </mxCell>
+    <mxCell id="bar" value="" style="rounded=1;absoluteArcSize=1;arcSize=6;fillColor=#6B52B0;strokeColor=none;" vertex="1" parent="1">
+     <mxGeometry x="40" y="30" width="8" height="40" as="geometry" />
+    </mxCell>
+    <mxCell id="title" value="Ten rules, and where each one is checked" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;strokeColor=none;fillColor=none;spacing=0;fontFamily=Helvetica;fontSize=30;fontColor=#172235;fontStyle=1;" vertex="1" parent="1">
+     <mxGeometry x="62" y="26" width="608.377" height="48" as="geometry" />
+    </mxCell>
+    <mxCell id="view" value="SECURITY-GUARDRAILS · LOGICAL VIEW" style="text;html=1;whiteSpace=wrap;align=right;verticalAlign=middle;strokeColor=none;fillColor=none;spacing=0;fontFamily=Helvetica;fontSize=17;fontColor=#6B7886;fontStyle=1;" vertex="1" parent="1">
+     <mxGeometry x="808.52" y="26" width="351.48" height="48" as="geometry" />
+    </mxCell>
+    <UserObject label="THE RULES&amp;nbsp; &lt;span style=&quot;font-weight:normal;color:#594C80&quot;&gt;one card for each, in &lt;font face=&quot;Courier New&quot; style=&quot;font-size:15.64px&quot;&gt;rules/&lt;/font&gt;&lt;/span&gt;" link="https://github.com/pavedroads/security-guardrails/tree/main/rules" covers="rules/*.yaml" id="rules">
+     <mxCell style="rounded=1;absoluteArcSize=1;arcSize=16;html=1;whiteSpace=wrap;container=1;collapsible=0;recursiveResize=0;fillColor=#F2EEFB;strokeColor=#B0A0DC;strokeWidth=2;align=left;verticalAlign=top;spacing=0;spacingLeft=46;spacingTop=7;spacingRight=10;fontFamily=Helvetica;fontSize=17;fontColor=#4B3785;fontStyle=1;" vertex="1" parent="1">
+      <mxGeometry x="40" y="96" width="632" height="586" as="geometry" />
+     </mxCell>
+    </UserObject>
+    <mxCell id="rules-icon" value="" style="shape=image;html=1;aspect=fixed;imageAspect=1;strokeColor=none;fillColor=none;image=data:image/svg+xml,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI5NiIgaGVpZ2h0PSI5NiIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9IiM2QjUyQjAiIHN0cm9rZS13aWR0aD0iMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cGF0aCBkPSJNMjAgMTNjMCA1LTMuNSA3LjUtNy42NiA4Ljk1YTEgMSAwIDAgMS0uNjctLjAxQzcuNSAyMC41IDQgMTggNCAxM1Y2YTEgMSAwIDAgMSAxLTFjMiAwIDQuNS0xLjIgNi4yNC0yLjcyYTEuMTcgMS4xNyAwIDAgMSAxLjUyIDBDMTQuNTEgMy44MSAxNyA1IDE5IDVhMSAxIDAgMCAxIDEgMXoiIC8+PC9zdmc+;" vertex="1" parent="rules">
+     <mxGeometry x="15" y="10" width="22" height="22" as="geometry" />
+    </mxCell>
+    <mxCell id="way" value="ON ITS WAY" style="rounded=1;absoluteArcSize=1;arcSize=16;html=1;whiteSpace=wrap;container=1;collapsible=0;recursiveResize=0;fillColor=#F7F9FB;strokeColor=#CBD5DE;strokeWidth=2;align=left;verticalAlign=top;spacing=0;spacingLeft=16;spacingTop=7;spacingRight=10;fontFamily=Helvetica;fontSize=17;fontColor=#172235;fontStyle=1;" vertex="1" parent="1">
+     <mxGeometry x="684" y="96" width="237" height="586" as="geometry" />
+    </mxCell>
+    <mxCell id="runs" value="WHERE IT RUNS" style="rounded=1;absoluteArcSize=1;arcSize=16;html=1;whiteSpace=wrap;container=1;collapsible=0;recursiveResize=0;fillColor=#F7F9FB;strokeColor=#CBD5DE;strokeWidth=2;align=left;verticalAlign=top;spacing=0;spacingLeft=16;spacingTop=7;spacingRight=10;fontFamily=Helvetica;fontSize=17;fontColor=#172235;fontStyle=1;" vertex="1" parent="1">
+     <mxGeometry x="923" y="96" width="237" height="586" as="geometry" />
+    </mxCell>
+    <mxCell id="place-pull-request" value="your pull&lt;br&gt;request" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;strokeColor=none;fillColor=none;spacing=0;fontFamily=Helvetica;fontSize=17;fontColor=#172235;fontStyle=1;" vertex="1" parent="1">
+     <mxGeometry x="684" y="138" width="79" height="44" as="geometry" />
+    </mxCell>
+    <mxCell id="place-staging" value="in&lt;br&gt;staging" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;strokeColor=none;fillColor=none;spacing=0;fontFamily=Helvetica;fontSize=17;fontColor=#172235;fontStyle=1;" vertex="1" parent="1">
+     <mxGeometry x="763" y="138" width="79" height="44" as="geometry" />
+    </mxCell>
+    <mxCell id="place-release" value="before a&lt;br&gt;release" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;strokeColor=none;fillColor=none;spacing=0;fontFamily=Helvetica;fontSize=17;fontColor=#172235;fontStyle=1;" vertex="1" parent="1">
+     <mxGeometry x="842" y="138" width="79" height="44" as="geometry" />
+    </mxCell>
+    <mxCell id="place-start" value="each&lt;br&gt;start" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;strokeColor=none;fillColor=none;spacing=0;fontFamily=Helvetica;fontSize=17;fontColor=#172235;fontStyle=1;" vertex="1" parent="1">
+     <mxGeometry x="923" y="138" width="79" height="44" as="geometry" />
+    </mxCell>
+    <mxCell id="place-while-it-runs" value="while&lt;br&gt;it runs" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;strokeColor=none;fillColor=none;spacing=0;fontFamily=Helvetica;fontSize=17;fontColor=#172235;fontStyle=1;" vertex="1" parent="1">
+     <mxGeometry x="1002" y="138" width="79" height="44" as="geometry" />
+    </mxCell>
+    <mxCell id="place-every-day" value="every&lt;br&gt;day" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;strokeColor=none;fillColor=none;spacing=0;fontFamily=Helvetica;fontSize=17;fontColor=#172235;fontStyle=1;" vertex="1" parent="1">
+     <mxGeometry x="1081" y="138" width="79" height="44" as="geometry" />
+    </mxCell>
+    <UserObject label="&lt;b style=&quot;font-family:Courier New;font-size:19px;color:#4B3785&quot;&gt;SEC-01&lt;/b&gt;&amp;nbsp; Only images that carry our signature" link="https://github.com/pavedroads/security-guardrails/blob/main/rules/sec-01.yaml" id="sec-01">
+     <mxCell style="rounded=1;absoluteArcSize=1;arcSize=10;html=1;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=#B0A0DC;strokeWidth=1.5;align=left;verticalAlign=middle;spacing=0;spacingLeft=12;fontFamily=Helvetica;fontSize=17;fontColor=#4A5868;" vertex="1" parent="rules">
+      <mxGeometry x="12" y="100" width="608" height="40" as="geometry" />
+     </mxCell>
+    </UserObject>
+    <mxCell id="sec-01-no-exception" value="" style="shape=image;html=1;aspect=fixed;imageAspect=1;strokeColor=none;fillColor=none;image=data:image/svg+xml,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI5NiIgaGVpZ2h0PSI5NiIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9IiM2QjUyQjAiIHN0cm9rZS13aWR0aD0iMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cmVjdCB3aWR0aD0iMTgiIGhlaWdodD0iMTEiIHg9IjMiIHk9IjExIiByeD0iMiIgcnk9IjIiIC8+IDxwYXRoIGQ9Ik03IDExVjdhNSA1IDAgMCAxIDEwIDB2NCIgLz48L3N2Zz4=;" vertex="1" parent="sec-01">
+     <mxGeometry x="578" y="9" width="22" height="22" as="geometry" />
+    </mxCell>
+    <mxCell id="sec-01-at-pull-request" value="" style="shape=image;html=1;aspect=fixed;imageAspect=1;strokeColor=none;fillColor=none;image=data:image/svg+xml,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI5NiIgaGVpZ2h0PSI5NiIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9IiM2QjUyQjAiIHN0cm9rZS13aWR0aD0iMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48Y2lyY2xlIGN4PSIxMiIgY3k9IjEyIiByPSIxMCIgLz4gPHBhdGggZD0ibTE2IDktNS41IDUuNUw4IDEyIiAvPjwvc3ZnPg==;" vertex="1" parent="1">
+     <mxGeometry x="709.5" y="202" width="28" height="28" as="geometry" />
+    </mxCell>
+    <mxCell id="sec-01-not-staging" value="" style="ellipse;html=1;fillColor=#D7DFE5;strokeColor=none;" vertex="1" parent="1">
+     <mxGeometry x="799.5" y="213" width="6" height="6" as="geometry" />
+    </mxCell>
+    <mxCell id="sec-01-not-release" value="" style="ellipse;html=1;fillColor=#D7DFE5;strokeColor=none;" vertex="1" parent="1">
+     <mxGeometry x="878.5" y="213" width="6" height="6" as="geometry" />
+    </mxCell>
+    <mxCell id="sec-01-at-start" value="" style="shape=image;html=1;aspect=fixed;imageAspect=1;strokeColor=none;fillColor=none;image=data:image/svg+xml,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI5NiIgaGVpZ2h0PSI5NiIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9IiM2QjUyQjAiIHN0cm9rZS13aWR0aD0iMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48Y2lyY2xlIGN4PSIxMiIgY3k9IjEyIiByPSIxMCIgLz4gPHBhdGggZD0ibTE2IDktNS41IDUuNUw4IDEyIiAvPjwvc3ZnPg==;" vertex="1" parent="1">
+     <mxGeometry x="948.5" y="202" width="28" height="28" as="geometry" />
+    </mxCell>
+    <mxCell id="sec-01-not-while-it-runs" value="" style="ellipse;html=1;fillColor=#D7DFE5;strokeColor=none;" vertex="1" parent="1">
+     <mxGeometry x="1038.5" y="213" width="6" height="6" as="geometry" />
+    </mxCell>
+    <mxCell id="sec-01-at-every-day" value="" style="shape=image;html=1;aspect=fixed;imageAspect=1;strokeColor=none;fillColor=none;image=data:image/svg+xml,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI5NiIgaGVpZ2h0PSI5NiIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9IiM2QjUyQjAiIHN0cm9rZS13aWR0aD0iMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48Y2lyY2xlIGN4PSIxMiIgY3k9IjEyIiByPSIxMCIgLz4gPHBhdGggZD0ibTE2IDktNS41IDUuNUw4IDEyIiAvPjwvc3ZnPg==;" vertex="1" parent="1">
+     <mxGeometry x="1106.5" y="202" width="28" height="28" as="geometry" />
+    </mxCell>
+    <UserObject label="&lt;b style=&quot;font-family:Courier New;font-size:19px;color:#4B3785&quot;&gt;SEC-02&lt;/b&gt;&amp;nbsp; A list of parts for every image" link="https://github.com/pavedroads/security-guardrails/blob/main/rules/sec-02.yaml" id="sec-02">
+     <mxCell style="rounded=1;absoluteArcSize=1;arcSize=10;html=1;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=#B0A0DC;strokeWidth=1.5;align=left;verticalAlign=middle;spacing=0;spacingLeft=12;fontFamily=Helvetica;fontSize=17;fontColor=#4A5868;" vertex="1" parent="rules">
+      <mxGeometry x="12" y="148" width="608" height="40" as="geometry" />
+     </mxCell>
+    </UserObject>
+    <mxCell id="sec-02-not-pull-request" value="" style="ellipse;html=1;fillColor=#D7DFE5;strokeColor=none;" vertex="1" parent="1">
+     <mxGeometry x="720.5" y="261" width="6" height="6" as="geometry" />
+    </mxCell>
+    <mxCell id="sec-02-at-staging" value="" style="shape=image;html=1;aspect=fixed;imageAspect=1;strokeColor=none;fillColor=none;image=data:image/svg+xml,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI5NiIgaGVpZ2h0PSI5NiIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9IiM2QjUyQjAiIHN0cm9rZS13aWR0aD0iMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48Y2lyY2xlIGN4PSIxMiIgY3k9IjEyIiByPSIxMCIgLz4gPHBhdGggZD0ibTE2IDktNS41IDUuNUw4IDEyIiAvPjwvc3ZnPg==;" vertex="1" parent="1">
+     <mxGeometry x="788.5" y="250" width="28" height="28" as="geometry" />
+    </mxCell>
+    <mxCell id="sec-02-at-release" value="" style="shape=image;html=1;aspect=fixed;imageAspect=1;strokeColor=none;fillColor=none;image=data:image/svg+xml,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI5NiIgaGVpZ2h0PSI5NiIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9IiM2QjUyQjAiIHN0cm9rZS13aWR0aD0iMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48Y2lyY2xlIGN4PSIxMiIgY3k9IjEyIiByPSIxMCIgLz4gPHBhdGggZD0ibTE2IDktNS41IDUuNUw4IDEyIiAvPjwvc3ZnPg==;" vertex="1" parent="1">
+     <mxGeometry x="867.5" y="250" width="28" height="28" as="geometry" />
+    </mxCell>
+    <mxCell id="sec-02-not-start" value="" style="ellipse;html=1;fillColor=#D7DFE5;strokeColor=none;" vertex="1" parent="1">
+     <mxGeometry x="959.5" y="261" width="6" height="6" as="geometry" />
+    </mxCell>
+    <mxCell id="sec-02-not-while-it-runs" value="" style="ellipse;html=1;fillColor=#D7DFE5;strokeColor=none;" vertex="1" parent="1">
+     <mxGeometry x="1038.5" y="261" width="6" height="6" as="geometry" />
+    </mxCell>
+    <mxCell id="sec-02-at-every-day" value="" style="shape=image;html=1;aspect=fixed;imageAspect=1;strokeColor=none;fillColor=none;image=data:image/svg+xml,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI5NiIgaGVpZ2h0PSI5NiIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9IiM2QjUyQjAiIHN0cm9rZS13aWR0aD0iMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48Y2lyY2xlIGN4PSIxMiIgY3k9IjEyIiByPSIxMCIgLz4gPHBhdGggZD0ibTE2IDktNS41IDUuNUw4IDEyIiAvPjwvc3ZnPg==;" vertex="1" parent="1">
+     <mxGeometry x="1106.5" y="250" width="28" height="28" as="geometry" />
+    </mxCell>
+    <UserObject label="&lt;b style=&quot;font-family:Courier New;font-size:19px;color:#4B3785&quot;&gt;SEC-03&lt;/b&gt;&amp;nbsp; Somebody else reads every change, then an approver says yes" link="https://github.com/pavedroads/security-guardrails/blob/main/rules/sec-03.yaml" id="sec-03">
+     <mxCell style="rounded=1;absoluteArcSize=1;arcSize=10;html=1;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=#B0A0DC;strokeWidth=1.5;align=left;verticalAlign=middle;spacing=0;spacingLeft=12;fontFamily=Helvetica;fontSize=17;fontColor=#4A5868;" vertex="1" parent="rules">
+      <mxGeometry x="12" y="196" width="608" height="40" as="geometry" />
+     </mxCell>
+    </UserObject>
+    <mxCell id="sec-03-no-exception" value="" style="shape=image;html=1;aspect=fixed;imageAspect=1;strokeColor=none;fillColor=none;image=data:image/svg+xml,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI5NiIgaGVpZ2h0PSI5NiIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9IiM2QjUyQjAiIHN0cm9rZS13aWR0aD0iMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cmVjdCB3aWR0aD0iMTgiIGhlaWdodD0iMTEiIHg9IjMiIHk9IjExIiByeD0iMiIgcnk9IjIiIC8+IDxwYXRoIGQ9Ik03IDExVjdhNSA1IDAgMCAxIDEwIDB2NCIgLz48L3N2Zz4=;" vertex="1" parent="sec-03">
+     <mxGeometry x="578" y="9" width="22" height="22" as="geometry" />
+    </mxCell>
+    <mxCell id="sec-03-at-pull-request" value="" style="shape=image;html=1;aspect=fixed;imageAspect=1;strokeColor=none;fillColor=none;image=data:image/svg+xml,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI5NiIgaGVpZ2h0PSI5NiIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9IiM2QjUyQjAiIHN0cm9rZS13aWR0aD0iMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48Y2lyY2xlIGN4PSIxMiIgY3k9IjEyIiByPSIxMCIgLz4gPHBhdGggZD0ibTE2IDktNS41IDUuNUw4IDEyIiAvPjwvc3ZnPg==;" vertex="1" parent="1">
+     <mxGeometry x="709.5" y="298" width="28" height="28" as="geometry" />
+    </mxCell>
+    <mxCell id="sec-03-not-staging" value="" style="ellipse;html=1;fillColor=#D7DFE5;strokeColor=none;" vertex="1" parent="1">
+     <mxGeometry x="799.5" y="309" width="6" height="6" as="geometry" />
+    </mxCell>
+    <mxCell id="sec-03-not-release" value="" style="ellipse;html=1;fillColor=#D7DFE5;strokeColor=none;" vertex="1" parent="1">
+     <mxGeometry x="878.5" y="309" width="6" height="6" as="geometry" />
+    </mxCell>
+    <mxCell id="sec-03-at-start" value="" style="shape=image;html=1;aspect=fixed;imageAspect=1;strokeColor=none;fillColor=none;image=data:image/svg+xml,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI5NiIgaGVpZ2h0PSI5NiIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9IiM2QjUyQjAiIHN0cm9rZS13aWR0aD0iMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48Y2lyY2xlIGN4PSIxMiIgY3k9IjEyIiByPSIxMCIgLz4gPHBhdGggZD0ibTE2IDktNS41IDUuNUw4IDEyIiAvPjwvc3ZnPg==;" vertex="1" parent="1">
+     <mxGeometry x="948.5" y="298" width="28" height="28" as="geometry" />
+    </mxCell>
+    <mxCell id="sec-03-not-while-it-runs" value="" style="ellipse;html=1;fillColor=#D7DFE5;strokeColor=none;" vertex="1" parent="1">
+     <mxGeometry x="1038.5" y="309" width="6" height="6" as="geometry" />
+    </mxCell>
+    <mxCell id="sec-03-at-every-day" value="" style="shape=image;html=1;aspect=fixed;imageAspect=1;strokeColor=none;fillColor=none;image=data:image/svg+xml,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI5NiIgaGVpZ2h0PSI5NiIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9IiM2QjUyQjAiIHN0cm9rZS13aWR0aD0iMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48Y2lyY2xlIGN4PSIxMiIgY3k9IjEyIiByPSIxMCIgLz4gPHBhdGggZD0ibTE2IDktNS41IDUuNUw4IDEyIiAvPjwvc3ZnPg==;" vertex="1" parent="1">
+     <mxGeometry x="1106.5" y="298" width="28" height="28" as="geometry" />
+    </mxCell>
+    <UserObject label="&lt;b style=&quot;font-family:Courier New;font-size:19px;color:#4B3785&quot;&gt;SEC-04&lt;/b&gt;&amp;nbsp; No serious flaw past its limit" link="https://github.com/pavedroads/security-guardrails/blob/main/rules/sec-04.yaml" id="sec-04">
+     <mxCell style="rounded=1;absoluteArcSize=1;arcSize=10;html=1;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=#B0A0DC;strokeWidth=1.5;align=left;verticalAlign=middle;spacing=0;spacingLeft=12;fontFamily=Helvetica;fontSize=17;fontColor=#4A5868;" vertex="1" parent="rules">
+      <mxGeometry x="12" y="244" width="608" height="40" as="geometry" />
+     </mxCell>
+    </UserObject>
+    <mxCell id="sec-04-not-pull-request" value="" style="ellipse;html=1;fillColor=#D7DFE5;strokeColor=none;" vertex="1" parent="1">
+     <mxGeometry x="720.5" y="357" width="6" height="6" as="geometry" />
+    </mxCell>
+    <mxCell id="sec-04-at-staging" value="" style="shape=image;html=1;aspect=fixed;imageAspect=1;strokeColor=none;fillColor=none;image=data:image/svg+xml,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI5NiIgaGVpZ2h0PSI5NiIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9IiM2QjUyQjAiIHN0cm9rZS13aWR0aD0iMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48Y2lyY2xlIGN4PSIxMiIgY3k9IjEyIiByPSIxMCIgLz4gPHBhdGggZD0ibTE2IDktNS41IDUuNUw4IDEyIiAvPjwvc3ZnPg==;" vertex="1" parent="1">
+     <mxGeometry x="788.5" y="346" width="28" height="28" as="geometry" />
+    </mxCell>
+    <mxCell id="sec-04-at-release" value="" style="shape=image;html=1;aspect=fixed;imageAspect=1;strokeColor=none;fillColor=none;image=data:image/svg+xml,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI5NiIgaGVpZ2h0PSI5NiIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9IiM2QjUyQjAiIHN0cm9rZS13aWR0aD0iMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48Y2lyY2xlIGN4PSIxMiIgY3k9IjEyIiByPSIxMCIgLz4gPHBhdGggZD0ibTE2IDktNS41IDUuNUw4IDEyIiAvPjwvc3ZnPg==;" vertex="1" parent="1">
+     <mxGeometry x="867.5" y="346" width="28" height="28" as="geometry" />
+    </mxCell>
+    <mxCell id="sec-04-not-start" value="" style="ellipse;html=1;fillColor=#D7DFE5;strokeColor=none;" vertex="1" parent="1">
+     <mxGeometry x="959.5" y="357" width="6" height="6" as="geometry" />
+    </mxCell>
+    <mxCell id="sec-04-not-while-it-runs" value="" style="ellipse;html=1;fillColor=#D7DFE5;strokeColor=none;" vertex="1" parent="1">
+     <mxGeometry x="1038.5" y="357" width="6" height="6" as="geometry" />
+    </mxCell>
+    <mxCell id="sec-04-at-every-day" value="" style="shape=image;html=1;aspect=fixed;imageAspect=1;strokeColor=none;fillColor=none;image=data:image/svg+xml,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI5NiIgaGVpZ2h0PSI5NiIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9IiM2QjUyQjAiIHN0cm9rZS13aWR0aD0iMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48Y2lyY2xlIGN4PSIxMiIgY3k9IjEyIiByPSIxMCIgLz4gPHBhdGggZD0ibTE2IDktNS41IDUuNUw4IDEyIiAvPjwvc3ZnPg==;" vertex="1" parent="1">
+     <mxGeometry x="1106.5" y="346" width="28" height="28" as="geometry" />
+    </mxCell>
+    <UserObject label="&lt;b style=&quot;font-family:Courier New;font-size:19px;color:#4B3785&quot;&gt;SEC-05&lt;/b&gt;&amp;nbsp; Production kept apart from the rest" link="https://github.com/pavedroads/security-guardrails/blob/main/rules/sec-05.yaml" id="sec-05">
+     <mxCell style="rounded=1;absoluteArcSize=1;arcSize=10;html=1;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=#B0A0DC;strokeWidth=1.5;align=left;verticalAlign=middle;spacing=0;spacingLeft=12;fontFamily=Helvetica;fontSize=17;fontColor=#4A5868;" vertex="1" parent="rules">
+      <mxGeometry x="12" y="292" width="608" height="40" as="geometry" />
+     </mxCell>
+    </UserObject>
+    <mxCell id="sec-05-at-pull-request" value="" style="shape=image;html=1;aspect=fixed;imageAspect=1;strokeColor=none;fillColor=none;image=data:image/svg+xml,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI5NiIgaGVpZ2h0PSI5NiIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9IiM2QjUyQjAiIHN0cm9rZS13aWR0aD0iMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48Y2lyY2xlIGN4PSIxMiIgY3k9IjEyIiByPSIxMCIgLz4gPHBhdGggZD0ibTE2IDktNS41IDUuNUw4IDEyIiAvPjwvc3ZnPg==;" vertex="1" parent="1">
+     <mxGeometry x="709.5" y="394" width="28" height="28" as="geometry" />
+    </mxCell>
+    <mxCell id="sec-05-not-staging" value="" style="ellipse;html=1;fillColor=#D7DFE5;strokeColor=none;" vertex="1" parent="1">
+     <mxGeometry x="799.5" y="405" width="6" height="6" as="geometry" />
+    </mxCell>
+    <mxCell id="sec-05-not-release" value="" style="ellipse;html=1;fillColor=#D7DFE5;strokeColor=none;" vertex="1" parent="1">
+     <mxGeometry x="878.5" y="405" width="6" height="6" as="geometry" />
+    </mxCell>
+    <mxCell id="sec-05-at-start" value="" style="shape=image;html=1;aspect=fixed;imageAspect=1;strokeColor=none;fillColor=none;image=data:image/svg+xml,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI5NiIgaGVpZ2h0PSI5NiIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9IiM2QjUyQjAiIHN0cm9rZS13aWR0aD0iMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48Y2lyY2xlIGN4PSIxMiIgY3k9IjEyIiByPSIxMCIgLz4gPHBhdGggZD0ibTE2IDktNS41IDUuNUw4IDEyIiAvPjwvc3ZnPg==;" vertex="1" parent="1">
+     <mxGeometry x="948.5" y="394" width="28" height="28" as="geometry" />
+    </mxCell>
+    <mxCell id="sec-05-not-while-it-runs" value="" style="ellipse;html=1;fillColor=#D7DFE5;strokeColor=none;" vertex="1" parent="1">
+     <mxGeometry x="1038.5" y="405" width="6" height="6" as="geometry" />
+    </mxCell>
+    <mxCell id="sec-05-at-every-day" value="" style="shape=image;html=1;aspect=fixed;imageAspect=1;strokeColor=none;fillColor=none;image=data:image/svg+xml,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI5NiIgaGVpZ2h0PSI5NiIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9IiM2QjUyQjAiIHN0cm9rZS13aWR0aD0iMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48Y2lyY2xlIGN4PSIxMiIgY3k9IjEyIiByPSIxMCIgLz4gPHBhdGggZD0ibTE2IDktNS41IDUuNUw4IDEyIiAvPjwvc3ZnPg==;" vertex="1" parent="1">
+     <mxGeometry x="1106.5" y="394" width="28" height="28" as="geometry" />
+    </mxCell>
+    <UserObject label="&lt;b style=&quot;font-family:Courier New;font-size:19px;color:#4B3785&quot;&gt;SEC-06&lt;/b&gt;&amp;nbsp; Closed, unless a line opens it" link="https://github.com/pavedroads/security-guardrails/blob/main/rules/sec-06.yaml" id="sec-06">
+     <mxCell style="rounded=1;absoluteArcSize=1;arcSize=10;html=1;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=#B0A0DC;strokeWidth=1.5;align=left;verticalAlign=middle;spacing=0;spacingLeft=12;fontFamily=Helvetica;fontSize=17;fontColor=#4A5868;" vertex="1" parent="rules">
+      <mxGeometry x="12" y="340" width="608" height="40" as="geometry" />
+     </mxCell>
+    </UserObject>
+    <mxCell id="sec-06-at-pull-request" value="" style="shape=image;html=1;aspect=fixed;imageAspect=1;strokeColor=none;fillColor=none;image=data:image/svg+xml,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI5NiIgaGVpZ2h0PSI5NiIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9IiM2QjUyQjAiIHN0cm9rZS13aWR0aD0iMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48Y2lyY2xlIGN4PSIxMiIgY3k9IjEyIiByPSIxMCIgLz4gPHBhdGggZD0ibTE2IDktNS41IDUuNUw4IDEyIiAvPjwvc3ZnPg==;" vertex="1" parent="1">
+     <mxGeometry x="709.5" y="442" width="28" height="28" as="geometry" />
+    </mxCell>
+    <mxCell id="sec-06-not-staging" value="" style="ellipse;html=1;fillColor=#D7DFE5;strokeColor=none;" vertex="1" parent="1">
+     <mxGeometry x="799.5" y="453" width="6" height="6" as="geometry" />
+    </mxCell>
+    <mxCell id="sec-06-not-release" value="" style="ellipse;html=1;fillColor=#D7DFE5;strokeColor=none;" vertex="1" parent="1">
+     <mxGeometry x="878.5" y="453" width="6" height="6" as="geometry" />
+    </mxCell>
+    <mxCell id="sec-06-at-start" value="" style="shape=image;html=1;aspect=fixed;imageAspect=1;strokeColor=none;fillColor=none;image=data:image/svg+xml,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI5NiIgaGVpZ2h0PSI5NiIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9IiM2QjUyQjAiIHN0cm9rZS13aWR0aD0iMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48Y2lyY2xlIGN4PSIxMiIgY3k9IjEyIiByPSIxMCIgLz4gPHBhdGggZD0ibTE2IDktNS41IDUuNUw4IDEyIiAvPjwvc3ZnPg==;" vertex="1" parent="1">
+     <mxGeometry x="948.5" y="442" width="28" height="28" as="geometry" />
+    </mxCell>
+    <mxCell id="sec-06-at-while-it-runs" value="" style="shape=image;html=1;aspect=fixed;imageAspect=1;strokeColor=none;fillColor=none;image=data:image/svg+xml,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI5NiIgaGVpZ2h0PSI5NiIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9IiM2QjUyQjAiIHN0cm9rZS13aWR0aD0iMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48Y2lyY2xlIGN4PSIxMiIgY3k9IjEyIiByPSIxMCIgLz4gPHBhdGggZD0ibTE2IDktNS41IDUuNUw4IDEyIiAvPjwvc3ZnPg==;" vertex="1" parent="1">
+     <mxGeometry x="1027.5" y="442" width="28" height="28" as="geometry" />
+    </mxCell>
+    <mxCell id="sec-06-at-every-day" value="" style="shape=image;html=1;aspect=fixed;imageAspect=1;strokeColor=none;fillColor=none;image=data:image/svg+xml,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI5NiIgaGVpZ2h0PSI5NiIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9IiM2QjUyQjAiIHN0cm9rZS13aWR0aD0iMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48Y2lyY2xlIGN4PSIxMiIgY3k9IjEyIiByPSIxMCIgLz4gPHBhdGggZD0ibTE2IDktNS41IDUuNUw4IDEyIiAvPjwvc3ZnPg==;" vertex="1" parent="1">
+     <mxGeometry x="1106.5" y="442" width="28" height="28" as="geometry" />
+    </mxCell>
+    <UserObject label="&lt;b style=&quot;font-family:Courier New;font-size:19px;color:#4B3785&quot;&gt;SEC-07&lt;/b&gt;&amp;nbsp; No root, no extra powers" link="https://github.com/pavedroads/security-guardrails/blob/main/rules/sec-07.yaml" id="sec-07">
+     <mxCell style="rounded=1;absoluteArcSize=1;arcSize=10;html=1;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=#B0A0DC;strokeWidth=1.5;align=left;verticalAlign=middle;spacing=0;spacingLeft=12;fontFamily=Helvetica;fontSize=17;fontColor=#4A5868;" vertex="1" parent="rules">
+      <mxGeometry x="12" y="388" width="608" height="40" as="geometry" />
+     </mxCell>
+    </UserObject>
+    <mxCell id="sec-07-at-pull-request" value="" style="shape=image;html=1;aspect=fixed;imageAspect=1;strokeColor=none;fillColor=none;image=data:image/svg+xml,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI5NiIgaGVpZ2h0PSI5NiIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9IiM2QjUyQjAiIHN0cm9rZS13aWR0aD0iMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48Y2lyY2xlIGN4PSIxMiIgY3k9IjEyIiByPSIxMCIgLz4gPHBhdGggZD0ibTE2IDktNS41IDUuNUw4IDEyIiAvPjwvc3ZnPg==;" vertex="1" parent="1">
+     <mxGeometry x="709.5" y="490" width="28" height="28" as="geometry" />
+    </mxCell>
+    <mxCell id="sec-07-not-staging" value="" style="ellipse;html=1;fillColor=#D7DFE5;strokeColor=none;" vertex="1" parent="1">
+     <mxGeometry x="799.5" y="501" width="6" height="6" as="geometry" />
+    </mxCell>
+    <mxCell id="sec-07-not-release" value="" style="ellipse;html=1;fillColor=#D7DFE5;strokeColor=none;" vertex="1" parent="1">
+     <mxGeometry x="878.5" y="501" width="6" height="6" as="geometry" />
+    </mxCell>
+    <mxCell id="sec-07-at-start" value="" style="shape=image;html=1;aspect=fixed;imageAspect=1;strokeColor=none;fillColor=none;image=data:image/svg+xml,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI5NiIgaGVpZ2h0PSI5NiIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9IiM2QjUyQjAiIHN0cm9rZS13aWR0aD0iMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48Y2lyY2xlIGN4PSIxMiIgY3k9IjEyIiByPSIxMCIgLz4gPHBhdGggZD0ibTE2IDktNS41IDUuNUw4IDEyIiAvPjwvc3ZnPg==;" vertex="1" parent="1">
+     <mxGeometry x="948.5" y="490" width="28" height="28" as="geometry" />
+    </mxCell>
+    <mxCell id="sec-07-at-while-it-runs" value="" style="shape=image;html=1;aspect=fixed;imageAspect=1;strokeColor=none;fillColor=none;image=data:image/svg+xml,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI5NiIgaGVpZ2h0PSI5NiIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9IiM2QjUyQjAiIHN0cm9rZS13aWR0aD0iMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48Y2lyY2xlIGN4PSIxMiIgY3k9IjEyIiByPSIxMCIgLz4gPHBhdGggZD0ibTE2IDktNS41IDUuNUw4IDEyIiAvPjwvc3ZnPg==;" vertex="1" parent="1">
+     <mxGeometry x="1027.5" y="490" width="28" height="28" as="geometry" />
+    </mxCell>
+    <mxCell id="sec-07-at-every-day" value="" style="shape=image;html=1;aspect=fixed;imageAspect=1;strokeColor=none;fillColor=none;image=data:image/svg+xml,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI5NiIgaGVpZ2h0PSI5NiIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9IiM2QjUyQjAiIHN0cm9rZS13aWR0aD0iMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48Y2lyY2xlIGN4PSIxMiIgY3k9IjEyIiByPSIxMCIgLz4gPHBhdGggZD0ibTE2IDktNS41IDUuNUw4IDEyIiAvPjwvc3ZnPg==;" vertex="1" parent="1">
+     <mxGeometry x="1106.5" y="490" width="28" height="28" as="geometry" />
+    </mxCell>
+    <UserObject label="&lt;b style=&quot;font-family:Courier New;font-size:19px;color:#4B3785&quot;&gt;SEC-08&lt;/b&gt;&amp;nbsp; Every decision kept, and never edited" link="https://github.com/pavedroads/security-guardrails/blob/main/rules/sec-08.yaml" id="sec-08">
+     <mxCell style="rounded=1;absoluteArcSize=1;arcSize=10;html=1;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=#B0A0DC;strokeWidth=1.5;align=left;verticalAlign=middle;spacing=0;spacingLeft=12;fontFamily=Helvetica;fontSize=17;fontColor=#4A5868;" vertex="1" parent="rules">
+      <mxGeometry x="12" y="436" width="608" height="40" as="geometry" />
+     </mxCell>
+    </UserObject>
+    <mxCell id="sec-08-not-pull-request" value="" style="ellipse;html=1;fillColor=#D7DFE5;strokeColor=none;" vertex="1" parent="1">
+     <mxGeometry x="720.5" y="549" width="6" height="6" as="geometry" />
+    </mxCell>
+    <mxCell id="sec-08-not-staging" value="" style="ellipse;html=1;fillColor=#D7DFE5;strokeColor=none;" vertex="1" parent="1">
+     <mxGeometry x="799.5" y="549" width="6" height="6" as="geometry" />
+    </mxCell>
+    <mxCell id="sec-08-not-release" value="" style="ellipse;html=1;fillColor=#D7DFE5;strokeColor=none;" vertex="1" parent="1">
+     <mxGeometry x="878.5" y="549" width="6" height="6" as="geometry" />
+    </mxCell>
+    <mxCell id="sec-08-not-start" value="" style="ellipse;html=1;fillColor=#D7DFE5;strokeColor=none;" vertex="1" parent="1">
+     <mxGeometry x="959.5" y="549" width="6" height="6" as="geometry" />
+    </mxCell>
+    <mxCell id="sec-08-at-while-it-runs" value="" style="shape=image;html=1;aspect=fixed;imageAspect=1;strokeColor=none;fillColor=none;image=data:image/svg+xml,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI5NiIgaGVpZ2h0PSI5NiIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9IiM2QjUyQjAiIHN0cm9rZS13aWR0aD0iMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48Y2lyY2xlIGN4PSIxMiIgY3k9IjEyIiByPSIxMCIgLz4gPHBhdGggZD0ibTE2IDktNS41IDUuNUw4IDEyIiAvPjwvc3ZnPg==;" vertex="1" parent="1">
+     <mxGeometry x="1027.5" y="538" width="28" height="28" as="geometry" />
+    </mxCell>
+    <mxCell id="sec-08-at-every-day" value="" style="shape=image;html=1;aspect=fixed;imageAspect=1;strokeColor=none;fillColor=none;image=data:image/svg+xml,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI5NiIgaGVpZ2h0PSI5NiIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9IiM2QjUyQjAiIHN0cm9rZS13aWR0aD0iMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48Y2lyY2xlIGN4PSIxMiIgY3k9IjEyIiByPSIxMCIgLz4gPHBhdGggZD0ibTE2IDktNS41IDUuNUw4IDEyIiAvPjwvc3ZnPg==;" vertex="1" parent="1">
+     <mxGeometry x="1106.5" y="538" width="28" height="28" as="geometry" />
+    </mxCell>
+    <UserObject label="&lt;b style=&quot;font-family:Courier New;font-size:19px;color:#4B3785&quot;&gt;SEC-09&lt;/b&gt;&amp;nbsp; Special access ends by itself" link="https://github.com/pavedroads/security-guardrails/blob/main/rules/sec-09.yaml" id="sec-09">
+     <mxCell style="rounded=1;absoluteArcSize=1;arcSize=10;html=1;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=#B0A0DC;strokeWidth=1.5;align=left;verticalAlign=middle;spacing=0;spacingLeft=12;fontFamily=Helvetica;fontSize=17;fontColor=#4A5868;" vertex="1" parent="rules">
+      <mxGeometry x="12" y="484" width="608" height="40" as="geometry" />
+     </mxCell>
+    </UserObject>
+    <mxCell id="sec-09-not-pull-request" value="" style="ellipse;html=1;fillColor=#D7DFE5;strokeColor=none;" vertex="1" parent="1">
+     <mxGeometry x="720.5" y="597" width="6" height="6" as="geometry" />
+    </mxCell>
+    <mxCell id="sec-09-not-staging" value="" style="ellipse;html=1;fillColor=#D7DFE5;strokeColor=none;" vertex="1" parent="1">
+     <mxGeometry x="799.5" y="597" width="6" height="6" as="geometry" />
+    </mxCell>
+    <mxCell id="sec-09-not-release" value="" style="ellipse;html=1;fillColor=#D7DFE5;strokeColor=none;" vertex="1" parent="1">
+     <mxGeometry x="878.5" y="597" width="6" height="6" as="geometry" />
+    </mxCell>
+    <mxCell id="sec-09-not-start" value="" style="ellipse;html=1;fillColor=#D7DFE5;strokeColor=none;" vertex="1" parent="1">
+     <mxGeometry x="959.5" y="597" width="6" height="6" as="geometry" />
+    </mxCell>
+    <mxCell id="sec-09-at-while-it-runs" value="" style="shape=image;html=1;aspect=fixed;imageAspect=1;strokeColor=none;fillColor=none;image=data:image/svg+xml,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI5NiIgaGVpZ2h0PSI5NiIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9IiM2QjUyQjAiIHN0cm9rZS13aWR0aD0iMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48Y2lyY2xlIGN4PSIxMiIgY3k9IjEyIiByPSIxMCIgLz4gPHBhdGggZD0ibTE2IDktNS41IDUuNUw4IDEyIiAvPjwvc3ZnPg==;" vertex="1" parent="1">
+     <mxGeometry x="1027.5" y="586" width="28" height="28" as="geometry" />
+    </mxCell>
+    <mxCell id="sec-09-at-every-day" value="" style="shape=image;html=1;aspect=fixed;imageAspect=1;strokeColor=none;fillColor=none;image=data:image/svg+xml,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI5NiIgaGVpZ2h0PSI5NiIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9IiM2QjUyQjAiIHN0cm9rZS13aWR0aD0iMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48Y2lyY2xlIGN4PSIxMiIgY3k9IjEyIiByPSIxMCIgLz4gPHBhdGggZD0ibTE2IDktNS41IDUuNUw4IDEyIiAvPjwvc3ZnPg==;" vertex="1" parent="1">
+     <mxGeometry x="1106.5" y="586" width="28" height="28" as="geometry" />
+    </mxCell>
+    <UserObject label="&lt;b style=&quot;font-family:Courier New;font-size:19px;color:#4B3785&quot;&gt;SEC-10&lt;/b&gt;&amp;nbsp; An approved base, or our own copy" link="https://github.com/pavedroads/security-guardrails/blob/main/rules/sec-10.yaml" id="sec-10">
+     <mxCell style="rounded=1;absoluteArcSize=1;arcSize=10;html=1;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=#B0A0DC;strokeWidth=1.5;align=left;verticalAlign=middle;spacing=0;spacingLeft=12;fontFamily=Helvetica;fontSize=17;fontColor=#4A5868;" vertex="1" parent="rules">
+      <mxGeometry x="12" y="532" width="608" height="40" as="geometry" />
+     </mxCell>
+    </UserObject>
+    <mxCell id="sec-10-at-pull-request" value="" style="shape=image;html=1;aspect=fixed;imageAspect=1;strokeColor=none;fillColor=none;image=data:image/svg+xml,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI5NiIgaGVpZ2h0PSI5NiIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9IiM2QjUyQjAiIHN0cm9rZS13aWR0aD0iMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48Y2lyY2xlIGN4PSIxMiIgY3k9IjEyIiByPSIxMCIgLz4gPHBhdGggZD0ibTE2IDktNS41IDUuNUw4IDEyIiAvPjwvc3ZnPg==;" vertex="1" parent="1">
+     <mxGeometry x="709.5" y="634" width="28" height="28" as="geometry" />
+    </mxCell>
+    <mxCell id="sec-10-not-staging" value="" style="ellipse;html=1;fillColor=#D7DFE5;strokeColor=none;" vertex="1" parent="1">
+     <mxGeometry x="799.5" y="645" width="6" height="6" as="geometry" />
+    </mxCell>
+    <mxCell id="sec-10-not-release" value="" style="ellipse;html=1;fillColor=#D7DFE5;strokeColor=none;" vertex="1" parent="1">
+     <mxGeometry x="878.5" y="645" width="6" height="6" as="geometry" />
+    </mxCell>
+    <mxCell id="sec-10-at-start" value="" style="shape=image;html=1;aspect=fixed;imageAspect=1;strokeColor=none;fillColor=none;image=data:image/svg+xml,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI5NiIgaGVpZ2h0PSI5NiIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9IiM2QjUyQjAiIHN0cm9rZS13aWR0aD0iMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48Y2lyY2xlIGN4PSIxMiIgY3k9IjEyIiByPSIxMCIgLz4gPHBhdGggZD0ibTE2IDktNS41IDUuNUw4IDEyIiAvPjwvc3ZnPg==;" vertex="1" parent="1">
+     <mxGeometry x="948.5" y="634" width="28" height="28" as="geometry" />
+    </mxCell>
+    <mxCell id="sec-10-not-while-it-runs" value="" style="ellipse;html=1;fillColor=#D7DFE5;strokeColor=none;" vertex="1" parent="1">
+     <mxGeometry x="1038.5" y="645" width="6" height="6" as="geometry" />
+    </mxCell>
+    <mxCell id="sec-10-at-every-day" value="" style="shape=image;html=1;aspect=fixed;imageAspect=1;strokeColor=none;fillColor=none;image=data:image/svg+xml,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI5NiIgaGVpZ2h0PSI5NiIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9IiM2QjUyQjAiIHN0cm9rZS13aWR0aD0iMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48Y2lyY2xlIGN4PSIxMiIgY3k9IjEyIiByPSIxMCIgLz4gPHBhdGggZD0ibTE2IDktNS41IDUuNUw4IDEyIiAvPjwvc3ZnPg==;" vertex="1" parent="1">
+     <mxGeometry x="1106.5" y="634" width="28" height="28" as="geometry" />
+    </mxCell>
+    <mxCell id="says" value="If you accept every default, no rule says no." style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;strokeColor=none;fillColor=none;spacing=0;fontFamily=Helvetica;fontSize=22;fontColor=#172235;fontStyle=2;" vertex="1" parent="1">
+     <mxGeometry x="40" y="734" width="1120" height="30" as="geometry" />
+    </mxCell>
+    <mxCell id="key-circle-check" value="" style="shape=image;html=1;aspect=fixed;imageAspect=1;strokeColor=none;fillColor=none;image=data:image/svg+xml,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI5NiIgaGVpZ2h0PSI5NiIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9IiM2QjUyQjAiIHN0cm9rZS13aWR0aD0iMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48Y2lyY2xlIGN4PSIxMiIgY3k9IjEyIiByPSIxMCIgLz4gPHBhdGggZD0ibTE2IDktNS41IDUuNUw4IDEyIiAvPjwvc3ZnPg==;" vertex="1" parent="1">
+     <mxGeometry x="330" y="775" width="24" height="24" as="geometry" />
+    </mxCell>
+    <mxCell id="key-circle-check-says" value="it is checked here" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;strokeColor=none;fillColor=none;spacing=0;fontFamily=Helvetica;fontSize=17;fontColor=#4A5868;fontStyle=0;" vertex="1" parent="1">
+     <mxGeometry x="362" y="776" width="138.293" height="22" as="geometry" />
+    </mxCell>
+    <mxCell id="key-lock" value="" style="shape=image;html=1;aspect=fixed;imageAspect=1;strokeColor=none;fillColor=none;image=data:image/svg+xml,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI5NiIgaGVpZ2h0PSI5NiIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9IiM2QjUyQjAiIHN0cm9rZS13aWR0aD0iMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cmVjdCB3aWR0aD0iMTgiIGhlaWdodD0iMTEiIHg9IjMiIHk9IjExIiByeD0iMiIgcnk9IjIiIC8+IDxwYXRoIGQ9Ik03IDExVjdhNSA1IDAgMCAxIDEwIDB2NCIgLz48L3N2Zz4=;" vertex="1" parent="1">
+     <mxGeometry x="560" y="775" width="24" height="24" as="geometry" />
+    </mxCell>
+    <mxCell id="key-lock-says" value="nobody gets an exception from this one" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;strokeColor=none;fillColor=none;spacing=0;fontFamily=Helvetica;fontSize=17;fontColor=#4A5868;fontStyle=0;" vertex="1" parent="1">
+     <mxGeometry x="592" y="776" width="302.752" height="22" as="geometry" />
+    </mxCell>
+   </root>
+  </mxGraphModel>
+ </diagram>
+</mxfile>

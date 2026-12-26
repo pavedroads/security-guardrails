@@ -292,3 +292,14 @@ One engineer or approver of the team, or whoever is on call, SHALL be able to st
 - **THEN** the release stops (`platform-cli/requests-and-records`), and every yes of theirs that was not used yet is asked again
 - **AND** the image is blocked until Security has read it, because a permit can't be taken back
 - **AND** Sofia's second factor counts again only when one person from Security has confirmed it
+
+### Requirement: The README shows the way of a yes
+Below "Who says yes" the README SHALL show a drawing of how one yes to production becomes a permit and the check `approval`, and which two locks look at them. Each box that stands for a file SHALL lead to it.
+
+#### Scenario: The desk moves
+- **WHEN** somebody gives `approval/desk.ts` another name, and leaves the drawing as it was
+- **THEN** the check of the pull request is red, and names the file that is gone
+
+#### Scenario: Somebody new in Security
+- **WHEN** somebody opens the README for the first time, and is asked what stops an image that nobody said yes to
+- **THEN** they name both locks from the drawing

@@ -43,3 +43,14 @@ What the clusters check SHALL reach them in one signed package (`platform-cluste
 #### Scenario: A block while something else waits
 - **WHEN** Daniel blocks an image of `payouts`, while a stricter SEC-07 is merged and waits for its yes
 - **THEN** the clusters get the longer list, and SEC-07 as it was
+
+### Requirement: The README opens with the ten rules
+The README SHALL open with a drawing of every rule, of the places where each one is checked, and of the rules that know no exception. It SHALL say the same as the cards.
+
+#### Scenario: A rule is checked in one more place
+- **WHEN** somebody adds `start` to `checked` on the card of SEC-04, and leaves the drawing as it was
+- **THEN** the test fails, and names the rule and its places
+
+#### Scenario: Leila wants to know what comes next
+- **WHEN** SEC-04 said no in staging, and Leila opens the README
+- **THEN** the drawing shows that the same rule looks again before the release, and every day
