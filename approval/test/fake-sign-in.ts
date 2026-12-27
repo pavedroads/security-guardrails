@@ -15,7 +15,7 @@ export async function fakeSignIn(t: { after: (f: () => void) => void }) {
     if (path === '/protocol/openid-connect/userinfo') return a.end('{}')
     const c = codes.get(form.get('code')!); codes.delete(form.get('code')!)
     if (!c || createHash('sha256').update(form.get('code_verifier')!).digest('base64url') !== c.code_challenge) return a.writeHead(400).end('{}')
-    a.end(JSON.stringify({ access_token: paper({ iss: issuer, aud: 'pave-approval', typ: 'Bearer', exp: Math.floor(Date.now() / 1000) + 600, preferred_username: c.name }) }))
+    a.end(JSON.stringify({ access_token: paper({ iss: issuer, aud: 'approval', typ: 'Bearer', exp: Math.floor(Date.now() / 1000) + 600, preferred_username: c.name }) }))
   })
   await new Promise<void>(done => server.listen(0, '127.0.0.1', done))
   const issuer = `http://127.0.0.1:${(server.address() as any).port}/realms/pavedroads`

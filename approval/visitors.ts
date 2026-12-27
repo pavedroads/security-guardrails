@@ -44,7 +44,7 @@ export class Visitors {
     })
     if (!answer.ok) throw new Error('Your sign-in did not go through. Nothing is lost: please sign in once more.')
     const { access_token: pass } = await answer.json() as any
-    const { payload } = await jwtVerify(pass, this.#keys, { issuer: this.#issuer, audience: 'pave-approval', algorithms: ['RS256'], requiredClaims: ['exp', 'preferred_username'] })
+    const { payload } = await jwtVerify(pass, this.#keys, { issuer: this.#issuer, audience: 'approval', algorithms: ['RS256'], requiredClaims: ['exp', 'preferred_username'] })
     if (payload.typ !== 'Bearer') throw new Error('This is not a pass.')
     const visit = random()
     for (const [old, v] of this.#visits) if (v.until < Date.now()) this.#visits.delete(old)

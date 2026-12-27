@@ -27,7 +27,7 @@ The rule on `main` SHALL count, never the one in a pull request. A stricter one 
 - **THEN** it says that `payouts` would not start again
 
 ### Requirement: Two lists stand beside the rules
-`build-versions.yaml` SHALL name the versions of `app.yml`, `tool.yml` and `repository.yml` that count. `blocked.yaml` SHALL name the images that nobody may start or build on, by digest and run record, never with the flaw. Porthos, the shared build and the clusters SHALL follow both. Security adds a version after comparing its commit with `main` of `platform-workflows`.
+`build-versions.yaml` SHALL name the versions of `app.yml`, `tool.yml` and `repository.yml` that count. `blocked.yaml` SHALL name the images that nobody may start or build on, by digest and run record, never with the flaw. Our scanner, the shared build and the clusters SHALL follow both. Security adds a version after comparing its commit with `main` of `platform-workflows`.
 
 #### Scenario: A version nobody has added
 - **WHEN** a version that is not on the list signs an image of `refunds`

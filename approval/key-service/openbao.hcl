@@ -40,10 +40,10 @@ initialize "keys" {
       type = "ecdsa-p256"
     }
   }
-  # Signs the calls of pave-approval to Pave (recipe on signing in, step 6).
+  # Signs the calls of the approval service to Pave (recipe on signing in, step 6).
   request "calls" {
     operation = "update"
-    path = "transit/keys/pave-approval-calls"
+    path = "transit/keys/approval-calls"
     data = {
       type = "ed25519"
     }
@@ -51,28 +51,28 @@ initialize "keys" {
 }
 
 initialize "rights" {
-  # What pave-approval may do: ask for a signature with these three keys, and read two public halves. Nothing else.
+  # What the approval service may do: ask for a signature with these three keys, and read two public halves. Nothing else.
   request "sign" {
     operation = "update"
-    path = "sys/policies/acl/pave-approval"
+    path = "sys/policies/acl/approval"
     data = {
       policy = <<-RIGHTS
         path "transit/sign/permit/sha2-256" { capabilities = ["update"] }
         path "transit/keys/permit" { capabilities = ["read"] }
-        path "transit/sign/pave-approval-calls" { capabilities = ["update"] }
-        path "transit/keys/pave-approval-calls" { capabilities = ["read"] }
-        path "transit/sign/pave-approval-app/sha2-256" { capabilities = ["update"] }
+        path "transit/sign/approval-calls" { capabilities = ["update"] }
+        path "transit/keys/approval-calls" { capabilities = ["read"] }
+        path "transit/sign/approval-app/sha2-256" { capabilities = ["update"] }
       RIGHTS
     }
   }
-  # Brings in the key of the GitHub App pave-approval, once. A key that is there can't be replaced this way.
+  # Brings in the key of the GitHub App `approval`, once. A key that is there can't be replaced this way.
   request "bring" {
     operation = "update"
     path = "sys/policies/acl/bring-app-key"
     data = {
       policy = <<-RIGHTS
         path "transit/wrapping_key" { capabilities = ["read"] }
-        path "transit/keys/pave-approval-app/import" { capabilities = ["create", "update"] }
+        path "transit/keys/approval-app/import" { capabilities = ["create", "update"] }
       RIGHTS
     }
   }
@@ -86,16 +86,16 @@ initialize "who" {
       type = "userpass"
     }
   }
-  request "pave-approval" {
+  request "approval" {
     operation = "update"
-    path = "auth/userpass/users/pave-approval"
+    path = "auth/userpass/users/approval"
     data = {
       password = {
         eval_type = "string"
         eval_source = "file"
-        path = "/etc/openbao/pave-approval.password"
+        path = "/etc/openbao/approval.password"
       }
-      token_policies = ["pave-approval"]
+      token_policies = ["approval"]
       token_no_default_policy = true
       token_ttl = "20m"
       token_max_ttl = "20m"

@@ -53,7 +53,7 @@ export function needsOf(change: Change, c: Company, facts: Pick<Facts, 'people' 
     const row = TABLE.find(r => r.repository.test(change.repository) && r.path.test(file.path))!
     return typeof row.who === 'function' ? row.who(file, change, c) : row.who
   })
-  if (change.without?.length && words.includes('live')) words.push(`without:${change.without.join(', and ')}`)
+  if (change.without?.length && words.includes('live')) words.push(`without:${change.without.map((says, n) => n ? `${says[0]!.toLowerCase()}${says.slice(1)}` : says).join(', and ')}`)
   if (change.robot) words.push('two readers')
   const needs = [...new Set(words)].filter(w => w !== 'nobody').flatMap(word => needFor(word, change, team, c, facts))
   // Two of ours read what a stranger wrote, or an agent that nobody had asked, whatever else has to be agreed.
@@ -111,7 +111,7 @@ function needFor(word: string, change: Change, team: string, c: Company, facts: 
       return [{ ...agree('two', [...new Set([...approvers(c, 'security'), ...approvers(c, 'platform')])], []), count: 2 }, agree('security', approvers(c, 'security'), [])]
     case 'owners':        // while Pave is down both owners bring a file in together
       return [{ ...agree('owners', c.owners, []), count: 2, word: 'and', can: 'have to say yes together, because Pave did not open this', did: 'said yes together' }]
-    case 'without':       // 30 minutes in staging or a look of Porthos are missing: a second named person, from Security, stands in for them
+    case 'without':       // 30 minutes in staging or a look of the scanner are missing: a second named person, from Security, stands in for them
       return [{ id: 'without', count: team === 'security' ? 2 : 1, from: approvers(c, 'security'), not: [], can: 'has to say yes too', did: 'said yes for Security', word: 'or', why: about }]
     case 'live': {
       const people = approvers(c, team), own = there(c.teams.get(team), approves), away = (c.teams.get(team)?.members ?? []).filter(m => m.away && approves(c.teams.get(team)!, m.role)).map(m => m.name)

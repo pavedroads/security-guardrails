@@ -5,8 +5,8 @@ import type { Account } from '../requests.ts'
 import { cameThrough } from '../world.ts'
 import { StandInKey } from '../stand-in-key.ts'
 import { ADDRESS, IMAGE, PAVE, SEED, begin, cell, played, withKeys } from './begin.ts'
-import { BUILD, ci, type FakeGitHub } from './fake-github.ts'
-import { account, files, teamText, workFiles } from './people.ts'
+import { BUILD, FIRST_HOME, ci, type FakeGitHub } from './fake-github.ts'
+import { account, files, older, teamText, workFiles } from './people.ts'
 
 describe('Every yes is given on our own page with the second factor', () => {
   test('a rehearsal from the pull request to the check', async t => {
@@ -224,7 +224,7 @@ describe('Our own check comes first', () => {
     assert.match(s.github.check('product-api-refunds', head).output.title.replaceAll('\\', ''), says)
   })
   // The shared build had another name up to v1.1.0. Security keeps such a version on the list while something that it made still runs.
-  for (const [home, version, counts] of [['workflows', 'v1.1.0', true], ['platform-workflows', 'v1.1.0', false], ['workflows', BUILD, false]] as const) test(`${version} on the list, called as ${home}: ${counts ? 'it counts' : 'nobody ever brought that out'}`, async t => {
+  for (const [home, version, counts] of [[FIRST_HOME, 'v1.1.0', true], ['platform-workflows', 'v1.1.0', false], [FIRST_HOME, BUILD, false]] as const) test(`${version} on the list, called as ${home}: ${counts ? 'it counts' : 'nobody ever brought that out'}`, async t => {
     const s = await begin(t, played()), uses = `pavedroads/${home}/.github/workflows/app.yml@${version}`
     s.github.push('security-guardrails', 'main', 'x', { 'build-versions.yaml': `app: [v1.1.0, ${BUILD}]\n` }); s.github.push('product-api-refunds', 'main', 'x', { '.github/workflows/ci.yml': `jobs: {ours: {uses: ${uses}}}\n` }); s.approval.around.forget()
     const head = s.github.push('product-api-refunds', 'x', 'an-owner', { 'src/server.ts': 'two\n' })
@@ -237,7 +237,7 @@ describe('Our own check comes first', () => {
 describe('The writer is the person behind the commits', () => {
   test('a branch from outside, a sender we do not know, and a name used before', async t => {
     const s = await begin(t, played())
-    const fork = s.change('an-owner', 'fork'); for (const one of [s.github.repos.get('product-api-refunds')!.pulls[fork.number - 1].head.repo, s.github.repos.get('product-api-refunds')!.runs.at(-1).head_repository]) Object.assign(one, { id: 4711, full_name: 'somebody/refunds' })
+    const fork = s.change('an-owner', 'fork'); for (const one of [s.github.repos.get('product-api-refunds')!.pulls[fork.number - 1].head.repo, s.github.repos.get('product-api-refunds')!.runs.at(-1).head_repository]) Object.assign(one, { id: 4711, full_name: 'somebody/product-api-refunds' })
     const strange = s.change('somebody', 'strange', { 'src/server.ts': 'x\n' })
     await s.approval.round()
     for (const { head } of [fork, strange]) assert.match(s.github.check('product-api-refunds', head).output.title, /^Somebody from outside wrote it/)
@@ -624,16 +624,16 @@ describe('A change that would leave one real person alone', () => {
 
 describe('A practice app', () => {
   test('its changes need nobody, but a door to outsiders does', async t => {
-    const s = await begin(t, { 'repositories.yaml': 'practice-tea: checkout\n' })
-    s.github.repo('practice-tea', { 'app.yaml': 'name: practice-tea\ncomponents:\n  api: {type: api}\n' })
-    const one = s.change('an-owner', 'one', { 'src/a.ts': 'a\n' }, 'practice-tea'), two = s.change('an-owner', 'two', { 'app.yaml': 'name: practice-tea\ncomponents:\n  api: {type: api, openTo: {public: [read]}}\n' }, 'practice-tea')
-    const three = s.change('an-owner', 'three', { 'app.yaml': 'name: practice-tea\ncomponents:\n  api: {type: api, calls: [partner/bank]}\n' }, 'practice-tea')
+    const TEA = 'product-api-practice-tea', s = await begin(t, { 'repositories.yaml': `${TEA}: checkout\n` })
+    s.github.repo(TEA, { 'app.yaml': 'name: practice-tea\ncomponents:\n  api: {type: api}\n' })
+    const one = s.change('an-owner', 'one', { 'src/a.ts': 'a\n' }, TEA), two = s.change('an-owner', 'two', { 'app.yaml': 'name: practice-tea\ncomponents:\n  api: {type: api, openTo: {public: [read]}}\n' }, TEA)
+    const three = s.change('an-owner', 'three', { 'app.yaml': 'name: practice-tea\ncomponents:\n  api: {type: api, calls: [partner/bank]}\n' }, TEA)
     await s.approval.round()
-    assert.deepEqual([one, two, three].map(c => s.github.check('practice-tea', c.head).conclusion ?? s.github.check('practice-tea', c.head).status), ['neutral', 'in_progress', 'in_progress'])
-    assert.match(s.github.check('practice-tea', two.head).output.title, /Amara or Daniel can read the line that/)
+    assert.deepEqual([one, two, three].map(c => s.github.check(TEA, c.head).conclusion ?? s.github.check(TEA, c.head).status), ['neutral', 'in_progress', 'in_progress'])
+    assert.match(s.github.check(TEA, two.head).output.title, /Amara or Daniel can read the line that/)
   })
   test('A repository that only looks like practice is none: the name of the app in company-org counts, whatever its repository is called', async t => {
-    const s = await begin(t, { 'repositories.yaml': 'product-api-practice-tea: {team: checkout, was: practice-tea}\nrefunds: checkout\n' }), says = (name: string, head: string): string => { const c = s.github.check(name, head); return `${c.conclusion ?? c.status}: ${c.output.title}` }
+    const s = await begin(t, { 'repositories.yaml': `product-api-practice-tea: {team: checkout, was: ${older('product-api-practice-tea')[1]}}\nproduct-api-refunds: checkout\n` }), says = (name: string, head: string): string => { const c = s.github.check(name, head); return `${c.conclusion ?? c.status}: ${c.output.title}` }
     const names = ['product-api-practice-tea', 'practice-evil', 'product-api-practice-other', 'product-web-loyalty'], heads = names.map(name => { s.github.repo(name); return s.change('an-owner', 'one', { 'src/a.ts': 'a\n' }, name).head })
     await s.approval.round()
     assert.equal(says(names[0]!, heads[0]!), 'neutral: Practice: an-owner wrote it. This is a practice app.')
@@ -644,11 +644,11 @@ describe('A practice app', () => {
     assert.match(says(names[0]!, door.head), /^in_progress: .*Amara or Daniel can read the line that/)
   })
   test('what an agent wrote is no practice: two of us read it, here as in every other app', async t => {
-    const s = await begin(t, { 'repositories.yaml': 'practice-tea: checkout\nrefunds: checkout\n' }), says = (app: string, head: string) => s.github.check(app, head).output.title
-    s.github.repo('practice-tea', { 'app.yaml': 'name: practice-tea\n' })
+    const TEA = 'product-api-practice-tea', s = await begin(t, { 'repositories.yaml': `${TEA}: checkout\nproduct-api-refunds: checkout\n` }), says = (app: string, head: string) => s.github.check(app, head).output.title
+    s.github.repo(TEA, { 'app.yaml': 'name: practice-tea\n' })
     const put = (app: string, branch: string, body: string) => { const head = s.github.push(app, branch, PAVE, { 'tests/a.test.ts': `${branch}\n` }); s.github.green(app, head, 'app'); return { app, head, id: `${app}/${s.github.pull(app, branch, PAVE, { body })}` } }
     const line = 'An agent wrote this: upkeep. Elin Berg answers for it, and Checkout decides.\n\n**Why.** The checks fail on a pull request of Dependabot.'
-    const both = [put('practice-tea', 'pave/R-7', line), put('refunds', 'pave/R-8', line)], bare = put('practice-tea', 'pave/R-9', 'A small change')
+    const both = [put(TEA, 'pave/R-7', line), put('product-api-refunds', 'pave/R-8', line)], bare = put(TEA, 'pave/R-9', 'A small change')
     await s.approval.round()
     const sofia = await s.visitor('sofia-marques'), yuki = await s.visitor('yuki-tanaka')
     for (const { app, head, id } of both) {
@@ -660,7 +660,7 @@ describe('A practice app', () => {
       assert.deepEqual([s.github.check(app, head).conclusion, says(app, head)], ['neutral', 'Rehearsal: The agent upkeep wrote it, Sofia and Yuki read it.'])
     }
     // Whoever takes that line out of the request wins nothing.
-    assert.deepEqual([s.github.check('practice-tea', bare.head).status, says('practice-tea', bare.head).startsWith('Pave has not told us yet who asked for it.')], ['in_progress', true])
+    assert.deepEqual([s.github.check(TEA, bare.head).status, says(TEA, bare.head).startsWith('Pave has not told us yet who asked for it.')], ['in_progress', true])
   })
   test('the copy of dependabot.yml passes only when it is the one that company-org has', async t => {
     const s = await begin(t)

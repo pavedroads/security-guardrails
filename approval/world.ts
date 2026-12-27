@@ -1,4 +1,4 @@
-// What pave-approval knows about people and rules: the files on main of `company-org` and `security-guardrails`, up to the last commit that came through here.
+// What the approval service knows about people and rules: the files on main of `company-org` and `security-guardrails`, up to the last commit that came through here.
 import { parse } from 'yaml'
 import { type Company, onGitHub, readable, readCompany, realPeople } from './company.ts'
 import type { GitHub } from './github.ts'

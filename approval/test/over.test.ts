@@ -5,7 +5,7 @@ import type { Pave } from '../calls.ts'
 import { makeSheet, sheetOf } from '../sheet.ts'
 import { PAVE, begin, cell, played, withKeys } from './begin.ts'
 import type { Account } from '../requests.ts'
-import { OLDER, account, workFiles } from './people.ts'
+import { OLDER, account, older, workFiles } from './people.ts'
 
 type S = Awaited<ReturnType<typeof begin>>
 /** The page as a person reads it: its words without the tags, and where its links lead. */
@@ -63,7 +63,7 @@ describe('A request that is over', () => {
     assert.deepEqual([closed!.status, closed!.says], [404, 'This is over It was closed without a merge, and this page remembers nothing about it. Read every line on GitHub'])
     assert.deepEqual([paves!.says, paves!.links], ['This is over It is merged, and this page remembers nothing about it. Read every line on GitHub Its run record, R-8', ['https://github.com/pavedroads/company-org/pull/1/files', `${RECORDS}/R-8`]])
     s.github.push('product-api-refunds', 'three', 'an-owner', { 'a.md': 'x\n' }); s.github.pull('product-api-refunds', 'three', 'an-owner', { base: { ref: 'two' } })          // open, and not for main
-    for (const path of ['product-api-refunds/3', 'product-api-refunds/999', 'loyalty/1', 'nothing']) { const { status, says, links } = await open(s, 'sofia-marques', path); assert.deepEqual([status, says, links], [404, 'Nothing here No open request has this name. It may be merged or closed already.', []], path) }
+    for (const path of ['product-api-refunds/3', 'product-api-refunds/999', 'product-api-loyalty/1', 'nothing']) { const { status, says, links } = await open(s, 'sofia-marques', path); assert.deepEqual([status, says, links], [404, 'Nothing here No open request has this name. It may be merged or closed already.', []], path) }
   })
   test('a run record stands there only when Pave opened it, whatever its App is called today', async t => {
     const s = await begin(t, played()), last = async (opener: Account, n: number): Promise<string | undefined> => {
@@ -114,13 +114,13 @@ describe('A request that is over', () => {
     assert.match((await open(s, 'owen-price', 'team-checkout/1')).says, new RegExp(`^Read a change in team-checkout Not open here\\. No open request has this name\\. It may be merged or closed already\\. .*Sofia said yes at ${AT}`))
   })
   test('its repository got another name since then: the old address leads there, and the text is the one that was signed', async t => {
-    const s = await agreed(t, played({ 'repositories.yaml': OLDER }), 'refunds'), NEW = 'product-api-refunds'
-    s.github.merge('refunds', 1); await s.approval.round()
-    s.github.push('company-org', 'main', 'an-owner', { 'repositories.yaml': OLDER.replace('refunds: checkout', `${NEW}: {team: checkout, was: refunds}`) }); s.github.rename('refunds', NEW); s.approval.around.forget()
+    const NEW = 'product-api-refunds', [, OLD] = older(NEW), s = await agreed(t, played({ 'repositories.yaml': OLDER }), OLD)
+    s.github.merge(OLD, 1); await s.approval.round()
+    s.github.push('company-org', 'main', 'an-owner', { 'repositories.yaml': OLDER.replace(`${OLD}: checkout`, `${NEW}: {team: checkout, was: ${OLD}}`) }); s.github.rename(OLD, NEW); s.approval.around.forget()
     const now = Date.now.bind(Date); t.mock.method(Date, 'now', () => now() + 61_000); await s.approval.round()
-    assert.equal((await (await s.visitor('sofia-marques')).ask('GET', '/requests/refunds/1')).headers.location, `/requests/${NEW}/1`)
+    assert.equal((await (await s.visitor('sofia-marques')).ask('GET', `/requests/${OLD}/1`)).headers.location, `/requests/${NEW}/1`)
     const { says, links } = await open(s, 'sofia-marques', `${NEW}/1`)
-    assert.match(says, /^Read a change in refunds Merged at .* Repository refunds, team checkout .*Sofia said yes at/)
+    assert.match(says, new RegExp(`^Read a change in ${OLD} Merged at .* Repository ${OLD}, team checkout .*Sofia said yes at`))
     assert.deepEqual(links, [`https://github.com/pavedroads/${NEW}/pull/1/files`])
   })
 })

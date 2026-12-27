@@ -1,4 +1,4 @@
-// The sign-in says who somebody is. The passkey says that they agree to exactly this. pave-approval keeps the passkeys itself.
+// The sign-in says who somebody is. The passkey says that they agree to exactly this. The approval service keeps the passkeys itself.
 import { createHash, randomBytes } from 'node:crypto'
 import { DatabaseSync } from 'node:sqlite'
 import {
@@ -86,7 +86,7 @@ export class Passkeys {
   async askKey(account: string) {
     return generateRegistrationOptions({
       rpName: 'Paved Roads approvals', rpID: this.#rpID, userName: account, userDisplayName: account,
-      userID: Uint8Array.from(createHash('sha256').update(`pave-approval:${account}`).digest()),
+      userID: Uint8Array.from(createHash('sha256').update(`approval:${account}`).digest()),
       challenge: this.#question(account, 'key', ''), timeout: 120_000, attestationType: 'none',
       excludeCredentials: this.keysOf(account, true).map(k => ({ id: k.id, transports: JSON.parse(k.transports) })),
       authenticatorSelection: { residentKey: 'required', userVerification: 'required' },

@@ -1,4 +1,4 @@
-// GitHub, asked as the App pave-approval. The key of the App never comes here: the key service signs, and GitHub gives a token for one repository and one hour.
+// GitHub, asked as the App `approval`. The key of the App never comes here: the key service signs, and GitHub gives a token for one repository and one hour.
 import { Clock } from './clock.ts'
 
 export type Rights = Record<string, 'read' | 'write'>

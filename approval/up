@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# approval/up: puts pave-approval on the approval machine, as root, from a folder that was brought there. Safe to run again: what is there stays.
+# approval/up: puts the approval service on the approval machine, as root, from a folder that was brought there. Safe to run again: what is there stays.
 #   approval/up VERSION                 the two users, Node, gh, the files, the units
 #   approval/up outside                 starts the check from outside, every minute
 #   approval/up store < FILE            the password for our store, and after it the store's certificate. It touches no other disk
@@ -8,7 +8,7 @@ cd "$(dirname "$0")"
 umask 027
 node=26.15.1 node_sum=382e7f8a496c242fcfa2063d23d7904cb5b0629a6cb059e26548f047511e41ae
 gh=2.108.0 gh_sum=09e70fd99387e52be0194131aafbac111d3404970ccc0a936f77654bba5f691e
-secrets=/etc/pave-approval
+secrets=/etc/approval
 
 fetch() { # FOLDER SUM ADDRESS: unpacks an archive once, after its sum was compared
   [[ -d /opt/$1-$4 ]] || {
@@ -21,8 +21,8 @@ fetch() { # FOLDER SUM ADDRESS: unpacks an archive once, after its sum was compa
 
 people() {
   local who
-  for who in pave-approval pave-outside; do id "$who" > /dev/null 2>&1 || useradd --system --user-group --home-dir "/var/lib/$who" --no-create-home --shell /usr/sbin/nologin "$who"; done
-  install -d -m 0750 -o root -g pave-approval "$secrets"
+  for who in approval pave-outside; do id "$who" > /dev/null 2>&1 || useradd --system --user-group --home-dir "/var/lib/$who" --no-create-home --shell /usr/sbin/nologin "$who"; done
+  install -d -m 0750 -o root -g approval "$secrets"
 }
 
 case "${1:-}" in
@@ -36,7 +36,7 @@ case "${1:-}" in
     openssl x509 -noout -in "$secrets/store-ca.crt.new"
     printf '%s' "$password" > "$secrets/store.password"
     mv "$secrets/store-ca.crt.new" "$secrets/store-ca.crt"
-    chown root:pave-approval "$secrets"/store*; chmod 0440 "$secrets"/store*
+    chown root:approval "$secrets"/store*; chmod 0440 "$secrets"/store*
     echo "the way into our store is there" ;;
   *)
     version=$1
@@ -44,22 +44,22 @@ case "${1:-}" in
     people
     fetch node "$node_sum" "https://nodejs.org/dist/v$node/node-v$node-linux-x64.tar.xz" "$node"
     fetch gh "$gh_sum" "https://github.com/cli/cli/releases/download/v$gh/gh_${gh}_linux_amd64.tar.gz" "$gh"
-    install -m 0440 -o root -g pave-approval /etc/openbao/pave-approval.password "$secrets/pave-approval.password"
+    install -m 0440 -o root -g approval /etc/openbao/approval.password "$secrets/approval.password"
     [[ -s $secrets/stand-in.seed ]] || openssl rand -hex 32 | tr -d '\n' > "$secrets/stand-in.seed"
-    chown root:pave-approval "$secrets/stand-in.seed"; chmod 0440 "$secrets/stand-in.seed"
+    chown root:approval "$secrets/stand-in.seed"; chmod 0440 "$secrets/stand-in.seed"
     install -m 0444 settings.json "$secrets/settings.json"
-    new=/opt/pave-approval/$version
-    rm -rf "$new.new"; install -d -m 0755 /opt/pave-approval "$new.new"
+    new=/opt/approval/$version
+    rm -rf "$new.new"; install -d -m 0755 /opt/approval "$new.new"
     cp -r . "$new.new/"; cp -r ../node_modules ../package.json "$new.new/"
     chown -R root:root "$new.new"; chmod -R u=rwX,go=rX "$new.new"
     rm -rf "$new"; mv "$new.new" "$new"
     /opt/node/bin/node --check "$new/server.ts"
-    ln -sfn "$new" /opt/pave-approval/now.new; mv -T /opt/pave-approval/now.new /opt/pave-approval/now
+    ln -sfn "$new" /opt/approval/now.new; mv -T /opt/approval/now.new /opt/approval/now
     install -m 0644 ./*.service /etc/systemd/system/
     install -m 0644 ./*.timer ./*.socket /etc/systemd/system/
     systemctl daemon-reload
-    systemctl enable --quiet pave-approval; systemctl restart pave-approval
+    systemctl enable --quiet approval; systemctl restart approval
     # The check from outside opens issues. `approval/up outside` starts it, once everything it looks at stands.
-    for _ in $(seq 40); do curl -fsS -o /dev/null http://127.0.0.1:7081/health 2> /dev/null && { echo "pave-approval $version runs"; exit 0; }; sleep 1; done
-    journalctl -u pave-approval -n 30 --no-pager >&2; exit 1 ;;
+    for _ in $(seq 40); do curl -fsS -o /dev/null http://127.0.0.1:7081/health 2> /dev/null && { echo "the approval service $version runs"; exit 0; }; sleep 1; done
+    journalctl -u approval -n 30 --no-pager >&2; exit 1 ;;
 esac

@@ -1,6 +1,6 @@
 // Somebody made a new passkey for a real account. Its owner hears of it at once, so nobody brings one in behind their back.
 // The issue names the account and nothing else, because strangers read it too. It closes when the passkey counts, or when it is gone.
-import { isRobot } from '@pavedroads/specs/words'
+import { isRobot } from '@pavedroads/company-specs/words'
 import type { GitHub, Rights } from './github.ts'
 import type { Keep } from './keep.ts'
 import { clock } from './page.ts'
@@ -37,7 +37,7 @@ export class NewKeys {
 
   async #tell(id: string, account: string, made: string): Promise<number> {
     const { github, address, site = 'https://pavedroads.dev' } = this.#o, number = id.slice(0, 12), mark = `<!-- new passkey ${number} -->`
-    const had = (await github.all(REPOSITORY, 'issues?state=open', { rights: ISSUES })).find(i => isRobot(i.user, 'pave-approval') && String(i.body).includes(mark))
+    const had = (await github.all(REPOSITORY, 'issues?state=open', { rights: ISSUES })).find(i => isRobot(i.user, 'approval') && String(i.body).includes(mark))
     if (had) return had.number
     const body = `Somebody who is signed in as @${account} made a new passkey for the approval page, at ${clock(made)}. Its number begins with \`${number}\`. It counts for nothing yet.
 

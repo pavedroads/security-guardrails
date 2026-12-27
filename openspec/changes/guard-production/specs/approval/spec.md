@@ -1,12 +1,12 @@
 # Spec Delta
 
 ## Purpose
-`pave-approval` makes sure that two of our own people stand behind every change that goes forward, and that nobody waits for a yes to go back. It asks for the second factor on its own page, sets the check `approval` on GitHub, and signs the permit that production compares. In these scenarios Leila, Sofia and the others stand for real people, except where it says otherwise.
+The approval service makes sure that two of our own people stand behind every change that goes forward, and that nobody waits for a yes to go back. It asks for the second factor on its own page, sets the check `approval` on GitHub, and signs the permit that production compares. In these scenarios Leila, Sofia and the others stand for real people, except where it says otherwise.
 
 ## ADDED Requirements
 
 ### Requirement: Every yes is given on our own page with the second factor
-Every yes SHALL be given on the page of `pave-approval`, with the second factor that this person registered there. The check `approval` SHALL link to that page, and say who wrote the change, who is asked and why. A yes from anywhere else SHALL count as a comment, also "Approve" on GitHub and the word of an agent. A new second factor SHALL count only after the old one, or one person from Security, has confirmed it, and the very first of all at the console of its machine.
+Every yes SHALL be given on the approval page, with the second factor that this person registered there. The check `approval` SHALL link to that page, and say who wrote the change, who is asked and why. A yes from anywhere else SHALL count as a comment, also "Approve" on GitHub and the word of an agent. A new second factor SHALL count only after the old one, or one person from Security, has confirmed it, and the very first of all at the console of its machine.
 
 #### Scenario: An agent clicks for its person
 - **WHEN** an agent on Yuki's laptop clicks "Approve" on Leila's pull request, with Yuki's sign-in
@@ -57,7 +57,7 @@ A pull request into `main` SHALL pass only when everybody who wrote in it has so
 - **THEN** `approval` still waits, and names the red check
 
 ### Requirement: The writer is the person behind the commits
-The writer SHALL be the person whose account sent the commits to GitHub, never the name written in them. `pave-approval` SHALL know every account by its number at GitHub, never by its login. What an agent or Pave wrote SHALL count as written by the person who asked for it. Two of us SHALL read what a stranger wrote, and what an agent wrote without being asked. An agent SHALL never be one of the two. A sender without a known number SHALL count as a stranger.
+The writer SHALL be the person whose account sent the commits to GitHub, never the name written in them. The approval service SHALL know every account by its number at GitHub, never by its login. What an agent or Pave wrote SHALL count as written by the person who asked for it. Two of us SHALL read what a stranger wrote, and what an agent wrote without being asked. An agent SHALL never be one of the two. A sender without a known number SHALL count as a stranger.
 
 #### Scenario: Another name in the commit
 - **WHEN** Leila sends commits that carry Owen's name, and says yes to them
@@ -69,7 +69,7 @@ The writer SHALL be the person whose account sent the commits to GitHub, never t
 - **THEN** those of the new name count as Leila's, and two of us have to read those of the old name
 
 ### Requirement: The buddy team steps in when nobody is there
-When nobody of the team can give a yes, because they are gone or `away` in the team file, `pave-approval` SHALL ask the buddy team that this team named, for every kind of yes. While an approver of the team is there, the buddy team SHALL not put its apps live. The buddy team of Security is Platform. Platform also SHALL stand in for a buddy team that does not exist yet.
+When nobody of the team can give a yes, because they are gone or `away` in the team file, the approval service SHALL ask the buddy team that this team named, for every kind of yes. While an approver of the team is there, the buddy team SHALL not put its apps live. The buddy team of Security is Platform. Platform also SHALL stand in for a buddy team that does not exist yet.
 
 #### Scenario: A team of one
 - **GIVEN** Ines is the whole team Merchants, wrote a change in `merchant-app`, and hears "No. Nobody else has read it yet. Yuki can."
@@ -86,7 +86,7 @@ When nobody of the team can give a yes, because they are gone or `away` in the t
 - **THEN** they hear "No. refunds belongs to Checkout. Sofia is there."
 
 ### Requirement: Security reads a line that opens, lowers or leaves
-A line in `app.yaml` SHALL need the yes of one person from Security who did not write it, when it lets somebody from outside in or do more (`public`, `agents`, `partner/...`), lowers a guard (tier, data, a shorter `keep`), or leaves the path (`custom`). A colleague SHALL read the other lines, if there are any. `pave-approval` SHALL find such a line itself, by comparing the file before and after.
+A line in `app.yaml` SHALL need the yes of one person from Security who did not write it, when it lets somebody from outside in or do more (`public`, `agents`, `partner/...`), lowers a guard (tier, data, a shorter `keep`), or leaves the path (`custom`). A colleague SHALL read the other lines, if there are any. The approval service SHALL find such a line itself, by comparing the file before and after.
 
 #### Scenario: A door and code in one change
 - **GIVEN** Leila's pull request in `product-api-refunds` adds code, and opens `api` to `partner/card-processor`
@@ -94,7 +94,7 @@ A line in `app.yaml` SHALL need the yes of one person from Security who did not 
 - **THEN** `approval` passes and says "Leila wrote it. Amara read the line for the card processor, Sofia read the rest."
 
 ### Requirement: Any approver of the team puts it live
-A release of an app or a tool SHALL go out with the yes of one approver of the team, also when they wrote or read the change, unless SEC-03 asks for three people. The page SHALL first show every value that will change, and who wrote and who read each change. `pave-approval` SHALL look at every change in it again, and refuse it when one lacks the yes it needed. The first files of a new app need none, if they are exactly our starter code and the answers to `pave app create`.
+A release of an app or a tool SHALL go out with the yes of one approver of the team, also when they wrote or read the change, unless SEC-03 asks for three people. The page SHALL first show every value that will change, and who wrote and who read each change. The approval service SHALL look at every change in it again, and refuse it when one lacks the yes it needed. The first files of a new app need none, if they are exactly our starter code and the answers to `pave app create`.
 
 #### Scenario: An engineer asks
 - **GIVEN** Leila wrote `refunds` v1.1.0, Sofia read it, and Leila asked to put it live as R-1077
@@ -153,7 +153,7 @@ An app for practice SHALL have a name of its own that begins with `practice-`, a
 - **THEN** somebody else has to read it, as everywhere
 
 ### Requirement: An app keeps its yeses when its repository gets another name
-What `pave-approval` writes down SHALL stand under the name of the app. When its repository gets another name, every yes, every no and every commit that came through here SHALL count on, and nobody SHALL be asked twice. An address with the old name SHALL lead on to the new one. A touch for the text with the old name SHALL count for the same commit, and for nothing else.
+What the approval service writes down SHALL stand under the name of the app. When its repository gets another name, every yes, every no and every commit that came through here SHALL count on, and nobody SHALL be asked twice. An address with the old name SHALL lead on to the new one. A touch for the text with the old name SHALL count for the same commit, and for nothing else.
 
 #### Scenario: A yes from before the new name
 - **GIVEN** Sofia said yes to Leila's pull request for `refunds`, and it is not merged yet
@@ -172,14 +172,14 @@ What `pave-approval` writes down SHALL stand under the name of the app. When its
 - **AND** when the new name came into `company-org` past us, it says that Security has to look at that first
 
 ### Requirement: Only what came through here counts
-The files on `main` of `company-org` and `security-guardrails` SHALL decide who may say yes, never those in the pull request. A commit there that `pave-approval` did not let in SHALL call Security, and count for nothing until they have said yes to it on the page.
+The files on `main` of `company-org` and `security-guardrails` SHALL decide who may say yes, never those in the pull request. A commit there that the approval service did not let in SHALL call Security, and count for nothing until they have said yes to it on the page.
 
 #### Scenario: An owner for three minutes
 - **WHEN** a thief with an owner's sign-in switches the rule of `company-org` off, pushes the line `evil: approver`, and switches it on again
 - **THEN** within two minutes Amara and Daniel are called, and a yes from `evil` counts for nothing
 
 ### Requirement: A robot's version lines need one approver
-When every commit comes from Dependabot or `upkeep` and only version lines changed, one approver SHALL be enough. At level 3 Pave may then merge without a person, but never a new major version, a new maker or the end of a base. `pave-approval` SHALL decide this itself, from the changed lines. Two of us SHALL read a robot's change in `company-org`, `platform-workflows`, `security-guardrails`, `platform-clusters` and `platform-agents`, and any line that is no version.
+When every commit comes from Dependabot or `upkeep` and only version lines changed, one approver SHALL be enough. At level 3 Pave may then merge without a person, but never a new major version, a new maker or the end of a base. The approval service SHALL decide this itself, from the changed lines. Two of us SHALL read a robot's change in `company-org`, `platform-workflows`, `security-guardrails`, `platform-clusters` and `platform-agents`, and any line that is no version.
 
 #### Scenario: A new version in payments
 - **WHEN** Dependabot changed one version line in `product-api-payments` and nothing else, and Yuki says yes
@@ -187,7 +187,7 @@ When every commit comes from Dependabot or `upkeep` and only version lines chang
 - **AND** the same change in `platform-clusters` waits for a second one of us
 
 ### Requirement: Two others read what guards everybody
-A change of the shared build, of a workflow in `platform-images` that signs, of `pave-approval`, of the programs in `company-org`, or of anything these run SHALL be read by two people who did not write it, one of them from Security. A robot's version line is no exception.
+A change of the shared build, of a workflow in `platform-images` that signs, of the approval service, of the programs in `company-org`, or of anything these run SHALL be read by two people who did not write it, one of them from Security. A robot's version line is no exception.
 
 #### Scenario: Tom changes the shared build
 - **WHEN** Tom changes `app.yml` in `platform-workflows`, and Daniel has read it and said yes
@@ -224,11 +224,11 @@ Real people are the owners in `company-org/strong-accounts.yaml`, who count for 
 - **AND** only then the other one is alone again, and not held up
 
 ### Requirement: The permit names the app, the environment and the image
-After the yes to production, `pave-approval` SHALL sign a permit (`company-specs/evidence`) for this app, environment and image. Before that it SHALL itself read the pull request, the proofs and any no of Porthos, never from Pave. A look inside and a new secret SHALL each need a short one. For a secret the page SHALL show the app, the secret, who typed it and the first 16 letters of the sealed value's digest, for both to compare. That permit goes to Pave with the answer, never into our store.
+After the yes to production, the approval service SHALL sign a permit (`company-specs/evidence`) for this app, environment and image. First it SHALL itself read the pull request, the proofs and any no of our scanner, never from Pave. A look inside and a new secret SHALL each need a short one. For a secret the page SHALL show the app, the secret, who typed it and the first 16 letters of the sealed value's digest, for both to compare. That permit goes to Pave with the answer, never into our store.
 
 #### Scenario: "Ready" is too old
-- **WHEN** Sofia says yes, and Porthos said "ready" for this image 49 hours ago
-- **THEN** no permit is signed, and the page says that Porthos has to look again
+- **WHEN** Sofia says yes, and the scanner said "ready" for this image 49 hours ago
+- **THEN** no permit is signed, and the page says that the scanner has to look again
 
 #### Scenario: Pave says one thing and hands over another
 - **GIVEN** somebody broke into Pave, and a request says v1.1.0 while its pull request names a strange image
@@ -271,7 +271,7 @@ For each permit for a look into production there SHALL be one issue in the app's
 - **THEN** Chloe, who is on call, has an issue at 02:16 at the latest. It says until when, how to find out who it is, and how to put them out
 
 ### Requirement: Going back and stopping wait for nobody
-One engineer or approver of the team, or whoever is on call, SHALL be able to stop an app or go back to one of its last two healthy versions: alone, at once, with the second factor. A release that goes back by itself needs nobody. `pave-approval` SHALL see this from the files, not from Pave. One person from Security can pause any app, put anybody out, and block an image or one day of a base. What is blocked gets no permit, and nobody goes back to it. Lifting a block takes two, one from Security.
+One engineer or approver of the team, or whoever is on call, SHALL be able to stop an app or go back to one of its last two healthy versions: alone, at once, with the second factor. A release that goes back by itself needs nobody. The service SHALL see this from the files, not from Pave. One person from Security can pause any app, put anybody out, and block an image or one day of a base. What is blocked gets no permit, and nobody goes back to it. Lifting a block takes two, one from Security.
 
 #### Scenario: Back at 03:12
 - **GIVEN** `refunds` v1.2.0 gets worse at night, and Chloe from Settlement is on call

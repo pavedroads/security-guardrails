@@ -1,6 +1,6 @@
 // Who agrees to what, as data. The first row that fits a file counts for it. Each row has a test.
 // The words under `who` are explained in judge.ts. `reader` is the usual rule: somebody else reads the last version.
-import { appOf } from '@pavedroads/specs/words'
+import { appOf } from '@pavedroads/company-specs/words'
 import { appChange, readFile, toOutside } from './app-file.ts'
 import { type Company, readTeam, twiceIn, wrongApps } from './company.ts'
 
@@ -14,7 +14,7 @@ export type Change = {
   agent?: string               // the name of our agent that wrote it, when nobody of us had asked. Two of us read it
   robot?: string               // the name, when every commit comes from Dependabot or upkeep and only version lines changed
   level3?: boolean             // and the team lets such small steps in without a person
-  byPave?: boolean             // the App pave opened it, from a branch of this repository
+  byPave?: boolean             // the App `platform` opened it, from a branch of this repository
   files: File[]
   problems?: string[]          // what holds it up whatever anybody says: a red check, a proof that is missing
   without?: string[]           // production: what is missing that somebody from Security can stand in for
@@ -50,7 +50,7 @@ export const TABLE: Row[] = [
   { what: 'the rest of company-org', repository: /^company-org$/, path: /./, who: ['security'] },
   { what: 'blocked images', repository: /^security-guardrails$/, path: /^blocked\.yaml$/, who: file => onlyNewLines(file) ? ['block'] : ['lift'] },
   { what: 'partner, exception, rule, accepted build version', repository: /^security-guardrails$/, path: /^(partners|exceptions|rules|tests)\/|^build-versions\.yaml$/, who: ['security'] },
-  { what: 'pave-approval and what it runs', repository: /^security-guardrails$/, path: /^(approval|check|\.github)\/|^package(-lock)?\.json$|^Dockerfile$/, who: ['guard'] },
+  { what: 'the approval service and what it runs', repository: /^security-guardrails$/, path: /^(approval|check|\.github)\/|^package(-lock)?\.json$|^Dockerfile$/, who: ['guard'] },
   { what: 'the shared build', repository: /^platform-workflows$/, path: /^(?!docs\/|openspec\/|[^/]+\.md$)/, who: ['guard'] },
   { what: 'the workflow that signs our copies', repository: /^platform-images$/, path: /^(\.github|copy)\/|^package(-lock)?\.json$/, who: ['guard'] },
   { what: 'an image file', repository: /^platform-images$/, path: /^[a-z0-9-]+\.yaml$/, who: file => sameMaker(file) ? ['platform'] : ['security'] },

@@ -23,7 +23,7 @@ This repository belongs to Security. It is one of several that make up [Paved Ro
 | `build-versions.yaml` | the versions of the shared build whose signature counts |
 | `blocked.yaml` | images that start nowhere |
 | `check/` | looks at all of these files |
-| `approval/` | the program `pave-approval`: its page, the check `approval` on GitHub, the permits, and the look at everything from outside |
+| `approval/` | the approval service: its page, the check `approval` on GitHub, the permits, and the look at everything from outside |
 
 ## Who says yes
 
@@ -31,7 +31,7 @@ This repository belongs to Security. It is one of several that make up [Paved Ro
 
 *Its source is [one-yes.drawio](docs/drawings/one-yes.drawio), and [this is how to change it](https://pavedroads.github.io/company-handbook/do/change-a-drawing/).*
 
-`pave-approval` runs on a machine of its own. It reads each open pull request from GitHub, works out who has to say yes, and sets the check `approval`. The link in the check leads to its page. There a person sees what will change, and answers with a passkey. The key signs exactly the lines on the page. "Approve" on GitHub counts as a comment. Whoever comes back later finds at the same address what a yes was given to, who gave it and when.
+The approval service runs on a machine of its own. It reads each open pull request from GitHub, works out who has to say yes, and sets the check `approval`. The link in the check leads to its page. There a person sees what will change, and answers with a passkey. The key signs exactly the lines on the page. "Approve" on GitHub counts as a comment. Whoever comes back later finds at the same address what a yes was given to, who gave it and when.
 
 An app keeps one name for good, such as `refunds`. Its repository is called `product-<type>-<app>`, such as `product-api-refunds`. `repositories.yaml` in `company-org` says which belongs to which. When a repository gets its new name, every yes counts on, and an address with the old name leads on.
 
@@ -41,6 +41,7 @@ An app keeps one name for good, such as `refunds`. Its repository is called `pro
 | `requests.ts`, `world.ts`, `github.ts` | what GitHub knows about a pull request, about our people and about our lists |
 | `desk.ts` | the rounds: look, ask the judge, set the check, tell Pave |
 | `production.ts`, `tool.ts`, `proofs.ts`, `permit.ts`, `statement.ts` | what we look at before production, or before a new version of one of our tools, and the signed permit |
+| `again.ts` | for the day on which the key service is made again: signs every permit for production once more with the new key |
 | `keep.ts` | what this machine remembers: every yes with the text that was signed, and what it let in. An app stands there under its one name |
 | `asks.ts`, `look-answer.ts`, `calls.ts` | asks that are no pull request, and the calls to Pave |
 | `hurry.ts`, `hurry-page.ts`, `hurry-words.ts`, `hurry.js`, `hurry.css` | a bad hour: "that was not me", put somebody out, block an image, pause an agent |
@@ -52,7 +53,7 @@ An app keeps one name for good, such as `refunds`. Its repository is called `pro
 | `from-outside.ts` | tells Security and Platform when somebody used the emergency key, or tried one that is none |
 | `nobody-looks.ts` | runs on GitHub, on a timer: an alarm when `outside.ts` itself has stopped |
 | `counter.ts` | where `outside.ts` asks for its token of GitHub. It runs as a user of its own without a password, gets a token for the issues of one repository, and hears what came past us and which looks are open. Nothing else |
-| `key-service/` | OpenBao on that machine. It signs with three keys and gives none away |
+| `key-service/` | OpenBao on that machine. It signs with three keys and gives none away. New keys are made in a second one beside it, so the page goes on |
 | `up`, `send` | bring it onto its machine |
 | `copies/`, `registry.ts`, `proofs.ts`, `trusted_root.json` | files that another repository of ours owns. `copies/COPIES` says which one, and a test compares them |
 
@@ -60,10 +61,10 @@ On that machine:
 
 ```sh
 approval/send ./machine ssh approval   # from your own computer: packs this folder and installs it there
-journalctl -u pave-approval            # what it did
+journalctl -u approval                 # what it did
 # The very first passkey of all, with two people present: the first line shows its number, the second one confirms it
-sudo -u pave-approval /opt/node/bin/node /opt/pave-approval/now/first-key.ts /var/lib/pave-approval/approval.db ACCOUNT
-sudo -u pave-approval /opt/node/bin/node /opt/pave-approval/now/first-key.ts /var/lib/pave-approval/approval.db ACCOUNT NUMBER
+sudo -u approval /opt/node/bin/node /opt/approval/now/first-key.ts /var/lib/approval/approval.db ACCOUNT
+sudo -u approval /opt/node/bin/node /opt/approval/now/first-key.ts /var/lib/approval/approval.db ACCOUNT NUMBER
 ```
 
 The first day, in this order:

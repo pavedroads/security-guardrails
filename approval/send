@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # approval/send SSH...: packs this folder with what it runs, and runs `approval/up` on the approval machine. SSH... is the way there, for example: ./machine ssh approval
-# Only for the first time and for a day when Pave is down. Otherwise `bring` takes a signed image (approval/bring).
+# A new version comes only this way: one person from Security and one from Platform bring it. The machine never takes one by itself.
 set -euo pipefail
 from=$PWD; cd "$(dirname "$0")/.."
 version=$(git rev-parse --short=12 HEAD)$(git diff --quiet HEAD -- . && [[ -z $(git status --porcelain -- approval package.json package-lock.json) ]] || echo "-$(date +%s)")

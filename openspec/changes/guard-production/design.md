@@ -2,7 +2,7 @@
 
 ## Context
 
-Security owns this repository, and the code of `pave-approval` in it. That runs on a machine of its own, with a key service beside it (`platform-clusters/approval-machine`).
+Security owns this repository, and in it the code of the approval service: the program behind the page where people say yes. It runs on a machine of its own, with a key service beside it (`platform-clusters/approval-machine`).
 
 ![A new version of an app goes to production. Pave opens a pull request, an approver says yes on the page of the approval machine, and that machine signs a permit and sets a check on GitHub. GitHub merges only with the check, and production starts the app only with the permit.](../../../docs/drawings/one-yes.png)
 
@@ -16,7 +16,7 @@ Security owns this repository, and the code of `pave-approval` in it. That runs 
 
 **One small program,** in TypeScript on Node 26, with few packages of others. It asks GitHub for news every minute, and Pave's API only for what is no pull request, such as a look inside.
 
-**Two proofs for one yes.** The company sign-in says who somebody is. The yes needs a passkey of the same person, which `pave-approval` keeps itself, so whoever breaks the sign-in still can't say yes. It is registered for the full name `approve.pavedroads.localhost`, and signs the digest of what the page shows. Looked at: GitHub's own approval, which an agent can click, and its environments, which know no buddy team.
+**Two proofs for one yes.** The company sign-in says who somebody is. The yes needs a passkey of the same person, which the approval service keeps itself, so whoever breaks the sign-in still can't say yes. It is registered for the full name `approve.pavedroads.localhost`, and signs the digest of what the page shows. Looked at: GitHub's own approval, which an agent can click, and its environments, which know no buddy team.
 
 **GitHub takes the check only from our App,** because a workflow can fake one by its name (tried). Neutral lets a change in without calling it a success (tried).
 
@@ -39,7 +39,7 @@ Security owns this repository, and the code of `pave-approval` in it. That runs 
 | package that only blocks an image or closes a partner | one from Security |
 | a guest; no "ready", or no 30 minutes in staging | two named people, one from Security |
 | a file in `platform-deployments` while Pave is down | both owners |
-| a new `pave-approval` | one from Security and one from Platform, at its console |
+| a new version of the approval service | one from Security and one from Platform, at its console |
 
 Only these pass without a yes from anybody else, and only when Pave opened them: development and staging, yourself as away, a new app inside the budget (its line in `company-org` holds the team and nothing else, and nobody has had its name), going back, stopping and starting again (`platform-cli/apps`), a package that only opens a partner, and the copy of `dependabot.yml`. The end of an app is asked once: after the yes to it, its files go and its line in `company-org` changes under the same record. An app whose name begins with `practice-` also passes when one of us opened it, because people learn there alone. The app's name in `company-org` counts, never what a repository is called. It does not pass when it opens to the outside (`public`, `agents`, a partner), calls a real partner or brings a new image into production. A robot's version lines pass at level 3.
 
@@ -51,7 +51,7 @@ Only these pass without a yes from anybody else, and only when Pave opened them:
 
 **Permits go into our own store,** because GitHub's registry takes nothing from an App. Only the one for a secret goes to Pave, with the answer. The store only takes additions, so it also keeps the last commits that came through here, and the day when a second real person first counted.
 
-**One card, one list of cases, three programs.** The command checks files, Kyverno stands in the cluster, Porthos (our scanner) and a small program make the daily round. Looked at: one language for all, but then the command needs a cluster.
+**One card, one list of cases, three programs.** The command checks files, Kyverno stands in the cluster, our scanner and a small program make the daily round. Looked at: one language for all, but then the command needs a cluster.
 
 ![The ten rules of Security, and the six places where they are checked: at your pull request, in staging, before a release, at each start, while a program runs, and every day. Most of them say no long before production. For two of them nobody can ask for an exception.](../../../docs/drawings/ten-rules.png)
 

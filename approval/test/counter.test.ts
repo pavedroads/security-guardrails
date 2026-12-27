@@ -11,7 +11,7 @@ import { FakeGitHub } from './fake-github.ts'
 /** The counter as systemd plays it: one connection, one question, one answer. */
 async function counter(t: any) {
   const folder = await mkdtemp(join(tmpdir(), 'counter-')), address = join(folder, 'sock'), asked: unknown[] = []
-  const parts = { token: async (repository: string, rights: object) => { asked.push([repository, rights]); if (repository === 'product-api-refunds') throw new Said('GitHub gives no token for product-api-refunds: 422', 422); if (repository === 'broken') throw new Error('the key service is silent'); return { token: `for ${repository}`, expires_at: '2026-12-28T11:00:00Z', more: 'kept' } }, past: () => [{ repository: 'company-org', commit: 'abc' }], looks: () => openLooks([
+  const parts = { token: async (repository: string, rights: object) => { asked.push([repository, rights]); if (repository === 'product-api-vouchers') throw new Said('GitHub gives no token for product-api-vouchers: 422', 422); if (repository === 'broken') throw new Error('the key service is silent'); return { token: `for ${repository}`, expires_at: '2026-12-28T11:00:00Z', more: 'kept' } }, past: () => [{ repository: 'company-org', commit: 'abc' }], looks: () => openLooks([
     { name: 'look R-7', value: '{"app":"refunds","since":"2026-12-28T09:00:00Z","until":"2026-12-28T10:00:00Z"}' }, { name: 'look R-6', value: '{"app":"payouts","since":"2026-12-28T08:00:00Z","until":"2026-12-28T09:00:00Z"}' }], new Date('2026-12-28T09:30:00Z')) }
   const server = createServer({ allowHalfOpen: true }, line => { let text = ''; line.on('data', part => { text += part }); line.on('end', async () => line.end(text === 'silence' ? '' : JSON.stringify(await answer(text, parts).catch(error => ({ no: error.message }))))) })
   await new Promise<void>(done => server.listen(address, done))
@@ -22,12 +22,12 @@ async function counter(t: any) {
 describe('The counter for the check from outside', () => {
   test('gives a token that reads files and writes issues in one repository, and nothing else with it', async t => {
     const c = await counter(t)
-    assert.deepEqual(await c.ask('token refunds'), { token: 'for refunds', expires_at: '2026-12-28T11:00:00Z' })
-    assert.deepEqual(c.asked, [['refunds', { contents: 'read', issues: 'write' }]])
+    assert.deepEqual(await c.ask('token product-api-refunds'), { token: 'for product-api-refunds', expires_at: '2026-12-28T11:00:00Z' })
+    assert.deepEqual(c.asked, [['product-api-refunds', { contents: 'read', issues: 'write' }]])
     assert.deepEqual(await c.ask('past'), [{ repository: 'company-org', commit: 'abc' }])
     assert.deepEqual(await c.ask('looks'), [{ record: 'R-7', app: 'refunds', since: '2026-12-28T09:00:00Z', until: '2026-12-28T10:00:00Z' }], 'only what is still open')
   })
-  test('gives nothing for what Porthos found, for a list, or for any other question', async t => {
+  test('gives nothing for what the scanner found, for a list, or for any other question', async t => {
     const c = await counter(t)
     for (const question of ['token security-scanning-results', 'token Security-Scanning-Results', 'token', 'token a b', 'token a","b', 'token ../company-org', 'sign this', '']) await assert.rejects(c.ask(question), /Nothing else/, question)
     assert.deepEqual(c.asked, [])
@@ -35,13 +35,13 @@ describe('The counter for the check from outside', () => {
   })
   test('GitHub has no such name: whoever asked hears its number, and asks for the other name of the same repository', async t => {
     const c = await counter(t), github = await new FakeGitHub().start(t), mine = new GitHub({ address: github.address, organisation: 'pavedroads', give: (repository, rights) => c.ask(`token ${repository}`) })
-    await assert.rejects(c.ask('token product-api-refunds'), (error: Said) => error instanceof Said && error.status === 422)
+    await assert.rejects(c.ask('token product-api-vouchers'), (error: Said) => error instanceof Said && error.status === 422)
     await assert.rejects(c.ask('token broken'), (error: Said) => error instanceof Said && error.status === 0)
-    github.repo('refunds'); mine.names = () => ['product-api-refunds', 'refunds']
-    assert.equal((await mine.send('POST', 'product-api-refunds', 'issues', { title: 'An alarm' }, { issues: 'write' })).number, 1)
-    mine.names = () => ['broken', 'refunds']
-    await assert.rejects(mine.send('POST', 'refunds', 'issues', { title: 'Another' }, { issues: 'write' }), /the key service is silent/, 'any other trouble is no other name')
-    assert.equal(github.repos.get('refunds')!.issues.length, 1)
+    github.repo('product-api-coupons'); mine.names = () => ['product-api-vouchers', 'product-api-coupons']
+    assert.equal((await mine.send('POST', 'product-api-vouchers', 'issues', { title: 'An alarm' }, { issues: 'write' })).number, 1)
+    mine.names = () => ['broken', 'product-api-coupons']
+    await assert.rejects(mine.send('POST', 'product-api-coupons', 'issues', { title: 'Another' }, { issues: 'write' }), /the key service is silent/, 'any other trouble is no other name')
+    assert.equal(github.repos.get('product-api-coupons')!.issues.length, 1)
   })
   test('a program without the pass of the App asks GitHub with what it was given', async t => {
     const github = await new FakeGitHub().start(t), given: string[] = []

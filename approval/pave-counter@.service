@@ -4,14 +4,14 @@ After=network-online.target openbao.service
 CollectMode=inactive-or-failed
 
 [Service]
-User=pave-approval
-Group=pave-approval
-ExecStart=/opt/node/bin/node /opt/pave-approval/now/counter.ts
-Environment=HOME=/var/lib/pave-approval
+User=approval
+Group=approval
+ExecStart=/opt/node/bin/node /opt/approval/now/counter.ts
+Environment=HOME=/var/lib/approval
 StandardInput=socket
 StandardOutput=socket
 StandardError=journal
-StateDirectory=pave-approval
+StateDirectory=approval
 StateDirectoryMode=0700
 RuntimeMaxSec=60
 MemoryMax=200M
