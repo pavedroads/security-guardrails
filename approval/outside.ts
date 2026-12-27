@@ -272,7 +272,7 @@ export class Outside {
       return log(`back: ${trouble.key}: ${had.repository}/${had.number}`)
     }
     const { title, body, assignees } = this.text(trouble, company, await this.#released(trouble.app))
-    const number = await this.#find(trouble) ?? (await github.send('POST', trouble.repository, 'issues', { title, body, labels: [labelOf(trouble)], ...(assignees.length ? { assignees } : {}) }, RIGHTS)).number
+    const number = await this.#find(trouble) ?? (await github.issue(trouble.repository, { title, body, labels: [labelOf(trouble)], assignees }, RIGHTS)).number
     this.db.prepare('INSERT OR REPLACE INTO troubles VALUES (?, ?, ?, ?, ?, ?, ?, NULL, 0)').run(trouble.key, trouble.repository, number, words.join(' '), trouble.cluster ?? null, trouble.since, at)
     log(`alarm ${trouble.key}: ${trouble.repository}/${number}`)
   }

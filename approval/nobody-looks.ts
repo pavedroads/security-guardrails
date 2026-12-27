@@ -14,7 +14,7 @@ export async function nobodyLooks(github: GitHub, look: Look, now: () => Date = 
   const silent = !last || Date.parse(at) - Date.parse(last) > OLD
   if (silent && !issue) {
     const { title, body, assignees } = outside.text(trouble, await outside.company())
-    const { number } = await github.send('POST', 'security-guardrails', 'issues', { title, body: `${body}\n<!-- since ${trouble.since} -->`, labels: ['alarm'], ...(assignees.length ? { assignees } : {}) }, { issues: 'write' })
+    const { number } = await github.issue('security-guardrails', { title, body: `${body}\n<!-- since ${trouble.since} -->`, labels: ['alarm'], assignees }, { issues: 'write' })
     return log(`nobody has looked since ${last ?? 'ever'}: security-guardrails/${number}`)
   }
   if (!silent && issue) {

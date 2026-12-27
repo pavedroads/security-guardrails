@@ -91,6 +91,13 @@ describe('The check from outside', () => {
     assert.match(s.issues('product-api-refunds')[0].body, /On call: @an-owner, then Elin Berg \(invented\)\.\n/)
     assert.deepEqual(s.issues('product-api-refunds')[0].assignees, ['an-owner'])
   })
+  test('whoever is on call has another name on GitHub now: it gives them no issue, and the alarm opens all the same', async t => {
+    const s = await begin(t, { 'rota.yaml': '2026-12-28: {first: an-owner}\n' })
+    s.github.unknown.add('an-owner')
+    s.it.alerts.push(FAIL)
+    await s.minutes(3)
+    assert.deepEqual(s.issues('product-api-refunds').map(i => [i.title, i.assignees]), [['Alarm: refunds-api: calls fail 20 times faster than its goal allows', []]])
+  })
   test('the issue says since when, and what went out last. A pause is no release', async t => {
     const change = (s: Awaited<ReturnType<typeof begin>>, title: string, time: string) => s.github.push('platform-deployments', 'main', 'pave', { 'apps/refunds/production.yaml': `${cell('production', { app: 'refunds' })}# ${title}\n` }, new Date(`2026-12-28T${time}:00Z`), `${title} (#98)\n\nRun record: R-1200`)
     const lines = async (...changes: [string, string][]): Promise<string> => {
