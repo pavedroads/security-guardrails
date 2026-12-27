@@ -6,7 +6,7 @@ import type { OpenLook } from '../counter.ts'
 import { GitHub } from '../github.ts'
 import { nobodyLooks } from '../nobody-looks.ts'
 import { lastSign, Outside } from '../outside.ts'
-import { cell } from './begin.ts'
+import { PAVE, cell } from './begin.ts'
 import { FakeGitHub } from './fake-github.ts'
 import { OLDER, account, files, older, teamText, workFiles } from './people.ts'
 
@@ -109,7 +109,7 @@ describe('The check from outside', () => {
     assert.match(s.issues('product-api-refunds')[0].body, /On call: an-owner, then @another-owner\./)
   })
   test('the issue says since when, and what went out last. A pause is no release', async t => {
-    const change = (s: Awaited<ReturnType<typeof begin>>, title: string, time: string) => s.github.push('platform-deployments', 'main', 'pave', { 'apps/refunds/production.yaml': `${cell('production', { app: 'refunds' })}# ${title}\n` }, new Date(`2026-12-28T${time}:00Z`), `${title} (#98)\n\nRun record: R-1200`)
+    const change = (s: Awaited<ReturnType<typeof begin>>, title: string, time: string) => s.github.push('platform-deployments', 'main', PAVE, { 'apps/refunds/production.yaml': `${cell('production', { app: 'refunds' })}# ${title}\n` }, new Date(`2026-12-28T${time}:00Z`), `${title} (#98)\n\nRun record: R-1200`)
     const lines = async (...changes: [string, string][]): Promise<string> => {
       const s = await begin(t)
       for (const [title, time] of changes) change(s, title, time)

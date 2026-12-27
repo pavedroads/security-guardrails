@@ -1,5 +1,5 @@
 [Unit]
-Description=The approval service: the page where people say yes
+Description=The approval service: the program behind the approval page
 After=network-online.target openbao.service
 Wants=network-online.target
 

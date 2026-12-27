@@ -1,5 +1,5 @@
 {
-  "name": "security-guardrails",
+  "name": "@pavedroads/security-guardrails",
   "version": "0.0.0",
   "description": "The rules of Paved Roads, and the approval service, which asks for each yes",
   "license": "MIT",

@@ -85,7 +85,7 @@ export class Passkeys {
 
   async askKey(account: string) {
     return generateRegistrationOptions({
-      rpName: 'Paved Roads approvals', rpID: this.#rpID, userName: account, userDisplayName: account,
+      rpName: 'Paved Roads approval page', rpID: this.#rpID, userName: account, userDisplayName: account,
       userID: Uint8Array.from(createHash('sha256').update(`approval:${account}`).digest()),
       challenge: this.#question(account, 'key', ''), timeout: 120_000, attestationType: 'none',
       excludeCredentials: this.keysOf(account, true).map(k => ({ id: k.id, transports: JSON.parse(k.transports) })),
