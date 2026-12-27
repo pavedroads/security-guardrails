@@ -1,4 +1,4 @@
-// pave-approval: its pages, and the rounds behind them. It listens on this machine, and the door leads here.
+// The approval service: its pages, and the rounds behind them. It listens on this machine, and the door leads here.
 import { readFileSync } from 'node:fs'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import { openPave, type Pave } from './calls.ts'
@@ -331,8 +331,8 @@ async function body(q: IncomingMessage): Promise<any> {
 }
 
 if (import.meta.main) {
-  const settings = JSON.parse(readFileSync(process.argv[2] ?? '/etc/pave-approval/settings.json', 'utf8')) as Settings
-  const keys = openKeys(settings.keyService, `${settings.secrets}/pave-approval.password`)
+  const settings = JSON.parse(readFileSync(process.argv[2] ?? '/etc/approval/settings.json', 'utf8')) as Settings
+  const keys = openKeys(settings.keyService, `${settings.secrets}/approval.password`)
   const github = new GitHub({ organisation: settings.organisation, jwt: appJwt(settings.app, signAsApp(keys)), ...(settings.github ? { address: settings.github } : {}) })
   const store = new Registry(settings.store, { user: 'approval', password: readFileSync(`${settings.secrets}/store.password`, 'utf8').trim() })
   const check = proofChecker({ trust: new URL('trusted_root.json', here).pathname, gh: '/opt/gh/bin/gh' })
@@ -341,7 +341,7 @@ if (import.meta.main) {
     production: a => production({ github, numbers: app => a.desk.numbers(app), keep: a.keep, address: settings.address, store, key: inTime(openBao(settings.keyService, 'permit', keys.token), github.clock), check, organisation: settings.organisation, app: settings.app, ...(settings.lookTool ? { lookTool: settings.lookTool } : {}) }),
   })
   await approval.listen()
-  console.log(`pave-approval listens on ${settings.listen}`)
+  console.log(`The approval service listens on ${settings.listen}`)
   for (let n = 0; ; n++) {
     await approval.round(n % 2 !== 0).catch(error => console.error(`a round did not end: ${error.message}`))
     await new Promise(done => setTimeout(done, 15_000))

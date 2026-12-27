@@ -7,7 +7,7 @@ Nobody should be able to change production alone, and nobody should have to look
 ## What Changes
 
 - Ten rules, each with a reason and a test, that say no in the same words everywhere. Beside them two lists: the versions of the shared build that count, and the blocked images.
-- `pave-approval`: it works out who has to say yes, asks for the second factor on its own page, sets the check `approval` on GitHub, and signs the permit that production compares.
+- The approval service: it works out who has to say yes, asks for the second factor on its own page, sets the check `approval` on GitHub, and signs the permit that production compares.
 - Going back and stopping take one person, at once.
 - A partner is asked for with one command, and a known company is answered the same working day.
 - An exception is for one app and one rule, and ends after 30 days at most.
@@ -31,4 +31,4 @@ None. This is the first change.
 - Every team: a yes is given on one page. "Approve" on GitHub is only a comment.
 - It leans on `platform-clusters/approval-machine`, `company-org/people`, `company-org/strong-accounts`, `company-specs/evidence`, `company-specs/run-record` and `security-scanning/ready`.
 - `platform-clusters/last-check`, `platform-workflows/app-build`, `platform-cli/releases` and `platform-agents/levels` lean on it.
-- By hand, by the owner: bring a key of the App `pave-approval` into the key service, register the first second factor, give the first yes.
+- By hand, by the owner: bring a key of our GitHub App `approval` into the key service, register the first second factor, give the first yes.

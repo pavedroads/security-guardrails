@@ -1,6 +1,6 @@
 // What we look at ourselves before a yes to production counts, never at what Pave says about it. Then the permit.
 import { createHash, verify } from 'node:crypto'
-import { buildHome, isRobot, namesOf, type robots } from '@pavedroads/specs/words'
+import { buildHome, isRobot, namesOf, type robots } from '@pavedroads/company-specs/words'
 import { parse } from 'yaml'
 import { isBack } from './cell-file.ts'
 import type { App } from './company.ts'
@@ -102,7 +102,7 @@ export function production({ github, numbers, keep, address, store, key, check, 
     } else {
       all = await github.all(name, `commits?sha=${commit}`, { most: 300 })
       // GitHub's own first commit, when `people.yml` in company-org makes the repository, and after it one of Pave with the starter code. Everything later needs its yes.
-      if (made(all.at(-1), 0, 'org-admin', 'pave')) { all.pop(); if (made(all.at(-1), 1, 'pave')) all.pop() }
+      if (made(all.at(-1), 0, 'org-admin', 'platform')) { all.pop(); if (made(all.at(-1), 1, 'platform')) all.pop() }
     }
     const open: string[] = []
     for (const c of all) if (!await cameThrough(github, keep, app, name, c.sha)) open.push(String(c.sha))
@@ -110,7 +110,7 @@ export function production({ github, numbers, keep, address, store, key, check, 
     return fine(what, all.length ? all.length === 1 ? 'one change, let in here' : `${all.length} changes, each let in here` : 'only the first files, which Pave put there')
   }
 
-  async function porthos(image: string): Promise<{ until: string, looked: string, exceptions: string[] } | undefined> {
+  async function scanner(image: string): Promise<{ until: string, looked: string, exceptions: string[] } | undefined> {
     const { status, json } = await github.get('security-scanning', `attestations/${image}?per_page=100&predicate_type=${encodeURIComponent(READY)}`, { missing: true, rights: { attestations: 'read', metadata: 'read' } })
     let newest: { until: string, looked: string, exceptions: string[] } | undefined
     for (const { bundle } of status === 404 ? [] : json.attestations ?? []) {
@@ -154,20 +154,20 @@ export function production({ github, numbers, keep, address, store, key, check, 
       }
       if (before || !cell.before) out.push(await changes(repository, built.commit, before))
     }
-    // Half an hour in staging, and a look of Porthos. When that cluster or Porthos is down, two named people sign for what is missing, one of them from Security.
+    // Half an hour in staging, and a look of the scanner. When that cluster or the scanner is down, two named people sign for what is missing, one of them from Security.
     const without: string[] = [], instead = (what: string, says: string): void => { without.push(says); out.push({ what, says: `${says}. So somebody from Security has to say yes too`, holds: false, missing: true }) }
     const staging = await history(`apps/${cell.app}/staging.yaml`), long = (from?: string): boolean => from !== undefined && now().getTime() - Date.parse(from) >= MINUTES * 60_000
     let since: string | undefined
     for (const one of staging) { if (one.image !== cell.image) break; since = one.at }
     if (long(since)) out.push(fine('Staging', `since ${clock(since!)}`))
     else instead('Staging', since ? `It runs in staging only since ${clock(since)}, and not for ${MINUTES} minutes` : 'It has not run in staging')
-    const said = await porthos(cell.image)
-    if (said && Date.parse(said.until) > now().getTime()) out.push(fine('Porthos', `ready, until ${clock(said.until)}${said.exceptions.length ? `, with ${said.exceptions.join(', ')}` : ''}`))
-    else if (said) out.push(holds('Porthos', `Porthos said "ready" at ${clock(said.looked)}, and that counts for 48 hours. Porthos has to look again`))
-    else if (long(since) || long(built?.at)) instead('Porthos', 'Porthos has not looked at it')
-    else out.push(holds('Porthos', 'Porthos has not looked at it yet'))
+    const said = await scanner(cell.image)
+    if (said && Date.parse(said.until) > now().getTime()) out.push(fine('The scanner', `ready, until ${clock(said.until)}${said.exceptions.length ? `, with ${said.exceptions.join(', ')}` : ''}`))
+    else if (said) out.push(holds('The scanner', `The scanner said "ready" at ${clock(said.looked)}, and that counts for 48 hours. The scanner has to look again`))
+    else if (long(since) || long(built?.at)) instead('The scanner', 'The scanner has not looked at it')
+    else out.push(holds('The scanner', 'The scanner has not looked at it yet'))
     const stopped = await held(cell.image)
-    if (stopped) out.push(holds('Porthos', stopped))
+    if (stopped) out.push(holds('The scanner', stopped))
     if (without.length) request.change.without = without
     return out
   }
@@ -176,8 +176,8 @@ export function production({ github, numbers, keep, address, store, key, check, 
     try {
       const all = await github.all(RESULTS, 'issues?state=open&labels=holds', { rights: { issues: 'read', metadata: 'read' } })
       const ours = all.filter(i => isRobot(i.user, 'security-scanning') && !i.pull_request && String(i.body).includes(image))
-      return ours.length ? `Porthos holds it up: ${ours.length === 1 ? 'one finding' : `${ours.length} findings`}. The team and Security can read ${ours.length === 1 ? 'it' : 'them'} in ${RESULTS}` : undefined
-    } catch (error) { if (error instanceof Said && error.status === 422) return 'We can\'t read whether it holds something up'; throw error }
+      return ours.length ? `The scanner holds it up: ${ours.length === 1 ? 'one finding' : `${ours.length} findings`}. The team and Security can read ${ours.length === 1 ? 'it' : 'them'} in ${RESULTS}` : undefined
+    } catch (error) { if (error instanceof Said && error.status === 422) return 'We can\'t read whether the scanner holds something up'; throw error }
   }
 
   return {

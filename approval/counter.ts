@@ -1,8 +1,8 @@
 // The counter between two users of this machine. pave-outside looks at everything, and holds no password. What it may do at GitHub it asks for here.
-// systemd starts this as pave-approval for each question, with the connection as its input and output (pave-counter.socket). So it answers also while pave-approval stands still.
+// systemd starts this as the user `approval` for each question, with the connection as its input and output (pave-counter.socket). So it answers also while the approval service stands still.
 //   token product-api-refunds   a token for this one repository and one hour. It reads files and writes issues, so nobody can set the check "approval" with it, or sign a permit
-//   past                    what came past us in `company-org` and `security-guardrails`, for the alarm to Security
-//   looks                   the permits for a look into production that hold now, for whoever is on call. They tell no name and no reason
+//   past                        what came past us in `company-org` and `security-guardrails`, for the alarm to Security
+//   looks                       the permits for a look into production that hold now, for whoever is on call. They tell no name and no reason
 import { readFileSync } from 'node:fs'
 import { connect } from 'node:net'
 import { DatabaseSync } from 'node:sqlite'
@@ -11,7 +11,7 @@ import { openKeys, signAsApp } from './keys.ts'
 
 export type Parts = { token: (repository: string, rights: Rights) => Promise<{ token: string, expires_at: string }>, past: () => object, looks: () => object }
 export const ALARMS: Rights = { contents: 'read', issues: 'write' }
-/** No alarm belongs there, and strangers must not read what Porthos found. */
+/** No alarm belongs there, and strangers must not read what the scanner found. */
 const CLOSED = ['security-scanning-results']
 
 export async function answer(question: string, parts: Parts): Promise<object> {
@@ -46,12 +46,12 @@ export async function ask(address: string, question: string): Promise<any> {
 }
 
 if (import.meta.main) {
-  const settings = JSON.parse(readFileSync('/etc/pave-approval/settings.json', 'utf8'))
+  const settings = JSON.parse(readFileSync('/etc/approval/settings.json', 'utf8'))
   const read = <T>(ask: (db: DatabaseSync) => T): T => { const db = new DatabaseSync(`${settings.data}/approval.db`, { readOnly: true }); try { return ask(db) } finally { db.close() } }
   let question = ''
   for await (const part of process.stdin) question += part
   const said = await answer(question, {
-    token: (repository, rights) => new GitHub({ organisation: settings.organisation, jwt: appJwt(settings.app, signAsApp(openKeys(settings.keyService, `${settings.secrets}/pave-approval.password`))) }).make(repository, rights),
+    token: (repository, rights) => new GitHub({ organisation: settings.organisation, jwt: appJwt(settings.app, signAsApp(openKeys(settings.keyService, `${settings.secrets}/approval.password`))) }).make(repository, rights),
     past: () => read(db => JSON.parse((db.prepare("SELECT value FROM facts WHERE name = 'came past us'").get() as any)?.value ?? '[]')),
     looks: () => read(db => openLooks(db.prepare("SELECT name, value FROM facts WHERE name LIKE 'look R-%'").all() as any)),
   }).catch((error: Error) => { console.error(error.message); return { no: error.message } })

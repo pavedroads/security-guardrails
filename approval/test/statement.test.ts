@@ -85,13 +85,13 @@ describe("the key service", () => {
     });
     await new Promise<void>(done => server.listen(0, "127.0.0.1", done));
     try {
-      const at = `http://127.0.0.1:${(server.address() as { port: number }).port}`, pass = signIn(at, "pave-approval", file);
+      const at = `http://127.0.0.1:${(server.address() as { port: number }).port}`, pass = signIn(at, "approval", file);
       writeFileSync(file, "wrong\n");
-      await assert.rejects(pass(), /does not let pave-approval in: 400/);
+      await assert.rejects(pass(), /does not let approval in: 400/);
       writeFileSync(file, "right\n");
       assert.equal(await pass(), "a-pass");
       assert.equal(await pass(), "a-pass");
-      assert.deepEqual(asked, ["POST /v1/auth/userpass/login/pave-approval", "POST /v1/auth/userpass/login/pave-approval"]);
+      assert.deepEqual(asked, ["POST /v1/auth/userpass/login/approval", "POST /v1/auth/userpass/login/approval"]);
     } finally { server.closeAllConnections(); server.close(); rmSync(folder, { recursive: true }); }
   });
 });

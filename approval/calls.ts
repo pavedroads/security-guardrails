@@ -1,4 +1,4 @@
-// pave-approval calls outwards only. Every call to Pave carries its own short paper, signed by the key service on this machine.
+// The approval service calls outwards only. Every call to Pave carries its own short paper, signed by the key service on this machine.
 // The others hold only the public half, so nothing that lies elsewhere can speak in our name.
 import { createHash, randomUUID } from 'node:crypto'
 
@@ -11,7 +11,7 @@ export type Pave = { call: (method: 'GET' | 'POST', path: string, body?: object)
 export function openPave(address: string, sign: (bytes: Buffer) => Promise<Buffer>): Pave {
   async function paper(typ: 'call+jwt' | 'order+jwt', audience: string, claims: object): Promise<string> {
     const now = Math.floor(Date.now() / 1000), seconds = typ === 'order+jwt' ? ORDER : 60
-    const said = `${text(JSON.stringify({ alg: 'EdDSA', typ, kid: 'pave-approval-calls' }))}.${text(JSON.stringify({ iss: 'pave-approval', aud: audience, iat: now, exp: now + seconds, jti: randomUUID(), ...claims }))}`
+    const said = `${text(JSON.stringify({ alg: 'EdDSA', typ, kid: 'approval-calls' }))}.${text(JSON.stringify({ iss: 'approval', aud: audience, iat: now, exp: now + seconds, jti: randomUUID(), ...claims }))}`
     return `${said}.${(await sign(Buffer.from(said))).toString('base64url')}`
   }
   return {

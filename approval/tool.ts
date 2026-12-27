@@ -1,7 +1,7 @@
 // A new version of one of our own tools, such as `platform-workflows`. Pave had it built, compared all of it and asks. One approver of the team that owns the tool agrees, with a key of their own.
 // Others install a tool, so the yes is for exactly these bytes. What can be seen from here we look at ourselves. The files are not among it: they lie at a draft,
 // GitHub shows a draft only to those who can write, and this App may only read. So the page says that only Pave has compared them.
-import { buildHome } from '@pavedroads/specs/words'
+import { buildHome } from '@pavedroads/company-specs/words'
 import type { Ask } from './asks.ts'
 import type { Proof } from './desk.ts'
 import type { GitHub } from './github.ts'

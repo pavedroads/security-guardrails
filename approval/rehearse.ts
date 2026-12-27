@@ -82,8 +82,8 @@ export const byForms = (name: string, seed: string): SignIn => async location =>
 if (import.meta.main) {
   const [request, person, word = 'yes', reason = 'This is a rehearsal'] = process.argv.slice(2)
   if (!request || !person) { console.error('rehearse.ts REQUEST PERSON [yes | no REASON], with the seed of the sign-in on its input'); process.exit(2) }
-  const settings = JSON.parse(readFileSync('/etc/pave-approval/settings.json', 'utf8')), seed = readFileSync(0, 'utf8').trim()
-  const key = new StandInKey(readFileSync('/etc/pave-approval/stand-in.seed', 'utf8').trim(), person, new URL(settings.address).origin)
+  const settings = JSON.parse(readFileSync('/etc/approval/settings.json', 'utf8')), seed = readFileSync(0, 'utf8').trim()
+  const key = new StandInKey(readFileSync('/etc/approval/stand-in.seed', 'utf8').trim(), person, new URL(settings.address).origin)
   const visit = new Visit(settings.address, `http://127.0.0.1:${settings.listen.split(':')[1]}`)
   try {
     await visit.signIn(byForms(person, seed), `/requests/${request}`)

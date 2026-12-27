@@ -1,7 +1,7 @@
 // A bad hour: somebody said yes in my name, somebody has to go now, an image must start nowhere, an agent has to stop.
 // One person stops it, alone and at once. What this machine decides itself counts from the same second on, also while Pave is silent.
 // The rest is brought to Pave until Pave has taken it. Letting it go on again needs two.
-import { isRobot } from '@pavedroads/specs/words'
+import { isRobot } from '@pavedroads/company-specs/words'
 import { parse } from 'yaml'
 import { ORDER, type Pave } from './calls.ts'
 import { type Company, isInvented, isSecurity, known, personOf, realCompany, same, shortName } from './company.ts'
@@ -311,7 +311,7 @@ export class Hurry {
       if (again && !this.listed(e, await this.around.now()) && e.what === 'out') throw new Error(NO_LINE)
       if (again) return this.#tellEnd(e)
       const { repository, title, body, assignees } = this.issue(e, company)
-      const all = await github.all(repository, 'issues?state=all&labels=alarm', { rights: ISSUES }), same = all.find(i => isRobot(i.user, 'pave-approval') && String(i.body).includes(`<!-- in a hurry ${e.n} ${e.at} -->`))
+      const all = await github.all(repository, 'issues?state=all&labels=alarm', { rights: ISSUES }), same = all.find(i => isRobot(i.user, 'approval') && String(i.body).includes(`<!-- in a hurry ${e.n} ${e.at} -->`))
       const { number } = same ?? await github.issue(repository, { title, body, labels: ['alarm'], assignees }, ISSUES)
       return `https://github.com/pavedroads/${repository}/issues/${number}`
     }

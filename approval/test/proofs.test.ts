@@ -27,6 +27,6 @@ test('a build by the shared file of a branch counts for nothing, also when main 
   const build = signed('build-by-a-branch'), of = { type: BUILD_RECORD, repository: 'rbac-test-public', branch: 'main' }
   const branch = 'https://github.com/pavedroads/rbac-test-public/.github/workflows/app.yml@refs/heads/wf-lib'
   assert.equal((await build({ ...of, signers: [branch] })).signer, branch, 'the statement itself is real, so only its signer is wrong below')
-  for (const at of ['v1.0.0', 'main', 'wf-lib']) await assert.rejects(build({ ...of, signers: [workflow('workflows', 'app.yml', at)] }), NoProof, at)
+  for (const at of ['v1.3.0', 'main', 'wf-lib']) await assert.rejects(build({ ...of, signers: [workflow('platform-workflows', 'app.yml', at)] }), NoProof, at)
   for (const wrong of [{ branch: 'a-branch' }, { repository: 'product-api-refunds' }, { type: PARTS_LIST }]) await assert.rejects(build({ ...of, signers: [branch], ...wrong }), NoProof, JSON.stringify(wrong))
 })

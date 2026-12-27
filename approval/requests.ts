@@ -1,6 +1,6 @@
 // One pull request, read by ourselves from GitHub. What it says about itself is a quotation; what counts is what GitHub knows about it.
 import { createHash } from 'node:crypto'
-import { buildHome, isRobot, namesOf } from '@pavedroads/specs/words'
+import { buildHome, isRobot, namesOf } from '@pavedroads/company-specs/words'
 import { parse } from 'yaml'
 import { appChange, toOutside } from './app-file.ts'
 import { appThatEnds, pauseIn } from './cell-file.ts'
@@ -61,7 +61,7 @@ export async function readRequest(around: Around, repository: string, pull: Pull
     }
   }
   const sent = await senders(github, repository, pull)
-  const byPave = isRobot(pull.user, 'pave') && sent.length > 0 && sent.every(s => isRobot(s, 'pave'))
+  const byPave = isRobot(pull.user, 'platform') && sent.length > 0 && sent.every(s => isRobot(s, 'platform'))
   const robot = sent.length > 0 && sent.every(s => isRobot(s, 'dependabot')) && listed.every(onlyVersions) ? 'Dependabot' : undefined
   const record = byPave ? recordIn(pull.body) : undefined
   const asked = byPave ? ((record && around.asker?.(record)) || /^Asked by: ([a-z0-9-]+)$/m.exec(pull.body ?? '')?.[1])?.toLowerCase() : undefined

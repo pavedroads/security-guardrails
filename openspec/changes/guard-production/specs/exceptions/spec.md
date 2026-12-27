@@ -43,10 +43,10 @@ Seven days before the last day the team and Security SHALL be told. After it the
 - **THEN** Daniel reads "the third time, 60 days so far" before they decide
 
 ### Requirement: Whoever decides can see it
-Each open exception SHALL stand on the page for the yes, on the app's page and in `pave why`, with its number, its reason and its last day. Its file SHALL not say which flaw it is about, because strangers can read it. That stays with the finding (`security-scanning/findings`).
+Each open exception SHALL stand on the approval page, on the app's page and in `pave why`, with its number, its reason and its last day. Its file SHALL not say which flaw it is about, because strangers can read it. That stays with the finding (`security-scanning/findings`).
 
 #### Scenario: Marta puts payouts live
-- **WHEN** Marta opens the page for the yes while E-12 is open
+- **WHEN** Marta opens the approval page while E-12 is open
 - **THEN** it says "1 exception: SEC-04 until 3 April, E-12", and why
 
 #### Scenario: Too much in the reason

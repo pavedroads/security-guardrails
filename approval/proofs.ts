@@ -37,7 +37,7 @@ export class CannotLook extends Error {
   readonly status = 503
 }
 
-const NAMES: Record<string, string> = { [BUILD_RECORD]: 'build record', [PARTS_LIST]: 'parts list', [READY]: 'yes from Porthos', [COPY]: 'record of our copy' }
+const NAMES: Record<string, string> = { [BUILD_RECORD]: 'build record', [PARTS_LIST]: 'parts list', [READY]: 'yes from the scanner', [COPY]: 'record of our copy' }
 const typeOf = (bundle: any): string | undefined => {
   try { return JSON.parse(Buffer.from(bundle.dsseEnvelope.payload, 'base64').toString('utf8')).predicateType } catch { return undefined }
 }

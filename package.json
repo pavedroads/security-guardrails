@@ -1,7 +1,7 @@
 {
   "name": "security-guardrails",
   "version": "0.0.0",
-  "description": "The rules of Paved Roads, and pave-approval, the service that asks for a yes",
+  "description": "The rules of Paved Roads, and the approval service, which asks for each yes",
   "license": "MIT",
   "private": true,
   "type": "module",
@@ -14,7 +14,7 @@
     "types": "tsc --noEmit"
   },
   "dependencies": {
-    "@pavedroads/specs": "github:pavedroads/company-specs#eaaea974fee87a25f9cafee6c762ce853b3c1d3d",
+    "@pavedroads/company-specs": "github:pavedroads/company-specs#df7db1a276fde7f604a3d6f959f6dcb70b3899c4",
     "@simplewebauthn/server": "14.2.1",
     "jose": "6.3.1",
     "yaml": "2.9.1"

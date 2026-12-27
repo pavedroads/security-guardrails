@@ -8,13 +8,13 @@ Wants=network-online.target pave-counter.socket
 Type=oneshot
 User=pave-outside
 Group=pave-outside
-ExecStart=/opt/node/bin/node /opt/pave-approval/now/outside.ts
-LoadCredential=settings.json:/etc/pave-approval/settings.json
-LoadCredential=store-ca.crt:/etc/pave-approval/store-ca.crt
+ExecStart=/opt/node/bin/node /opt/approval/now/outside.ts
+LoadCredential=settings.json:/etc/approval/settings.json
+LoadCredential=store-ca.crt:/etc/approval/store-ca.crt
 Environment=HOME=/var/lib/pave-outside NODE_EXTRA_CA_CERTS=%d/store-ca.crt
 StateDirectory=pave-outside
 StateDirectoryMode=0700
-InaccessiblePaths=-/etc/openbao -/var/lib/pave-approval -/etc/pave-approval
+InaccessiblePaths=-/etc/openbao -/var/lib/approval -/etc/approval
 TimeoutStartSec=170
 MemoryMax=300M
 NoNewPrivileges=yes

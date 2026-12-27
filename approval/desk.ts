@@ -1,5 +1,5 @@
 // The desk: it looks at the open pull requests, asks the judge, and sets the check `approval`. After a yes come the permit, the check and the letter to Pave, in this order.
-import { isRobot, namesOf } from '@pavedroads/specs/words'
+import { isRobot, namesOf } from '@pavedroads/company-specs/words'
 import type { Around, World } from './world.ts'
 import type { GitHub, Rights } from './github.ts'
 import { type Verdict, isRehearsal, judge, mayNot } from './judge.ts'
@@ -92,7 +92,7 @@ export class Desk {
     return ours.filter((p, i) => ours.findIndex(o => o.head.sha === p.head.sha) === i)
   }
   // From the first real passkey on, only what came through here counts in these two. So each change there gets its check, whoever opened it.
-  #ours = (repository: string, pull: Pull): boolean => this.#o.everywhere === true || repository === 'platform-deployments' || checkOf(repository) === 'app' || isRobot(pull.user, 'pave') || (['company-org', 'security-guardrails'].includes(repository) && this.#o.keep.fact('first key') !== undefined)
+  #ours = (repository: string, pull: Pull): boolean => this.#o.everywhere === true || repository === 'platform-deployments' || checkOf(repository) === 'app' || isRobot(pull.user, 'platform') || (['company-org', 'security-guardrails'].includes(repository) && this.#o.keep.fact('first key') !== undefined)
 
   /** The asks of Pave that are no pull request. One that Pave no longer lists is over. */
   async asks(all: unknown[]): Promise<void> {
@@ -168,7 +168,7 @@ export class Desk {
     return status === 404 || json.state === 'open' ? undefined : this.#over(repository, json)
   }
   #over(repository: string, { number, html_url: url, merged_at: merged, head, user, body }: Pull): Gone {
-    const title = this.#o.keep.wasLetIn(repository, number, head.sha)?.title, record = isRobot(user, 'pave') ? recordIn(body) : undefined
+    const title = this.#o.keep.wasLetIn(repository, number, head.sha)?.title, record = isRobot(user, 'platform') ? recordIn(body) : undefined
     return { id: `${repository}/${number}`, url, head: head.sha, ...(merged ? { merged } : {}), ...(title ? { title } : {}), ...(record ? { record } : {}) }
   }
   /** The pull request of a run record that no round has met yet, or that is over. Pave names its branch after the record. */

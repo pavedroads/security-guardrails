@@ -1,5 +1,5 @@
 // Who is who, from the files on main of `company-org`. No network in here.
-import { appOf, namesOf, sharedFileOf } from '@pavedroads/specs/words'
+import { appOf, namesOf, sharedFileOf } from '@pavedroads/company-specs/words'
 import { parse } from 'yaml'
 import { full } from './words.ts'
 

@@ -1,14 +1,14 @@
 [Unit]
-Description=pave-approval, the page where people say yes
+Description=The approval service: the page where people say yes
 After=network-online.target openbao.service
 Wants=network-online.target
 
 [Service]
-User=pave-approval
-Group=pave-approval
-ExecStart=/opt/node/bin/node /opt/pave-approval/now/server.ts
-Environment=HOME=/var/lib/pave-approval NODE_EXTRA_CA_CERTS=/etc/pave-approval/store-ca.crt
-StateDirectory=pave-approval
+User=approval
+Group=approval
+ExecStart=/opt/node/bin/node /opt/approval/now/server.ts
+Environment=HOME=/var/lib/approval NODE_EXTRA_CA_CERTS=/etc/approval/store-ca.crt
+StateDirectory=approval
 StateDirectoryMode=0700
 Restart=always
 RestartSec=5

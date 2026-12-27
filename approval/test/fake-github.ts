@@ -1,7 +1,7 @@
-// A small GitHub for tests: repositories, branches, commits as whole trees, pull requests, runs, checks and issues. It answers what pave-approval asks, and nothing else.
+// A small GitHub for tests: repositories, branches, commits as whole trees, pull requests, runs, checks and issues. It answers what the approval service asks, and nothing else.
 import { createHash } from 'node:crypto'
 import { createServer } from 'node:http'
-import { buildHome } from '@pavedroads/specs/words'
+import { buildHome } from '@pavedroads/company-specs/words'
 import type { Account } from '../requests.ts'
 import { checkOf } from '../table.ts'
 import { account } from './people.ts'
@@ -11,6 +11,8 @@ type Commit = { sha: string, tree: Tree, parent?: string, date: string, message?
 export type Repo = { id: number, commits: Map<string, Commit>, branches: Record<string, string>, activity: any[], pulls: any[], runs: any[], checks: any[], issues: any[], proofs: Record<string, any[]>, events: Record<number, any[]>, private?: boolean, born?: Record<string, string> }
 /** The version of the shared build that every test begins with. */
 export const BUILD = 'v1.3.0'
+/** The first name of the shared build, up to v1.1.0. It goes when nothing in production was signed under it any more. */
+export const FIRST_HOME = 'workflows'
 /** The file with our own check, as every repository has it. */
 export const ci = (file: string, beside = ''): string => `on: {pull_request: {}}\njobs:\n  ours: {uses: pavedroads/${buildHome(BUILD)}/.github/workflows/${file}.yml@${BUILD}${beside}}\n`
 const sha = (text: string): string => createHash('sha1').update(text).digest('hex')
@@ -81,7 +83,7 @@ export class FakeGitHub {
     repo.runs.push({ id: ++this.#n, head_sha: head, head_branch: branch, head_repository: { id: repo.id, full_name: `pavedroads/${name}` }, created_at: new Date().toISOString(), event: 'pull_request', path: '.github/workflows/ci.yml', status: 'completed', conclusion: 'success', referenced_workflows: [{ path: `pavedroads/${buildHome(version)}/.github/workflows/${file}.yml@${version}`, ref: `refs/tags/${version}` }], ...more })
   }
   /** Squash and merge, as we do. Gives back the commit on main. */
-  merge(name: string, number: number, actor = 'pavedroads-pave[bot]'): string {
+  merge(name: string, number: number, actor = 'pavedroads-platform[bot]'): string {
     const repo = this.repos.get(name)!, p = repo.pulls[number - 1], head = repo.commits.get(p.head.sha)!.tree
     const change = Object.fromEntries([...new Set([...Object.keys(repo.commits.get(repo.branches.main!)!.tree), ...Object.keys(head)])].map(path => [path, head[path]]))
     p.state = 'closed'; p.merged_at = new Date().toISOString(); p.merge_commit_sha = this.push(name, 'main', actor, change)
@@ -147,7 +149,7 @@ export class FakeGitHub {
     if ((m = /^check-runs\/(\d+)$/.exec(rest)) && q.method === 'PATCH') return send(200, Object.assign(repo.checks[Number(m[1]) - 1], body))
     if ((m = /^assignees\/(.+)$/.exec(rest))) return this.unknown.has(m[1]!) ? send(404, { message: 'Not Found' }) : a.writeHead(204).end()
     if (rest === 'issues' && q.method === 'POST' && body.assignees?.some((name: string) => this.unknown.has(name))) return send(422, { message: 'Validation Failed', errors: [{ value: body.assignees, resource: 'Issue', field: 'assignees', code: 'invalid' }] })
-    if (rest === 'issues' && q.method === 'POST') { const issue = { number: repo.issues.length + 1, state: 'open', user: account('pavedroads-pave-approval[bot]'), performed_via_github_app: { id: 6385411 }, assignees: [], ...body, labels: (body.labels ?? []).map((name: string) => ({ name })) }; repo.issues.push(issue); return send(201, issue) }
+    if (rest === 'issues' && q.method === 'POST') { const issue = { number: repo.issues.length + 1, state: 'open', user: account('pavedroads-approval[bot]'), performed_via_github_app: { id: 6385411 }, assignees: [], ...body, labels: (body.labels ?? []).map((name: string) => ({ name })) }; repo.issues.push(issue); return send(201, issue) }
     if (rest === 'issues') return send(200, page(repo.issues.filter(i => (query.get('state') === 'all' || i.state === (query.get('state') ?? 'open')) && (query.get('labels') ?? '').split(',').filter(Boolean).every(l => i.labels.some((x: any) => x.name === l)))))
     if ((m = /^issues\/(\d+)\/events$/.exec(rest))) return send(200, page(repo.events[Number(m[1])] ?? []))
     if ((m = /^issues\/(\d+)$/.exec(rest)) && q.method === 'GET') return repo.issues[Number(m[1]) - 1] ? send(200, repo.issues[Number(m[1]) - 1]) : send(404, {})

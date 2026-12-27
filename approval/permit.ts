@@ -1,4 +1,4 @@
-// What pave-approval signs after a person said yes with their second factor. Nobody calls this without that yes.
+// What the approval service signs after a person said yes with their second factor. Nobody calls this without that yes.
 import { type Registry, isDigest } from "./registry.ts";
 import { PERMIT, type Sign, attach, makeBundle } from "./statement.ts";
 
@@ -45,6 +45,12 @@ export async function permitSecret(key: Key, about: { app: string; environment: 
   if (!NAME.test(about.app) || !NAME.test(about.environment) || !about.secret || !isDigest(about.sealed) || !about.record || !about.approvedBy) throw new Error("a permit for a secret needs app, environment, secret, the digest of the sealed value, record and who said yes");
   const predicate = { ...about, timestamp: now.toISOString(), end: new Date(now.getTime() + 10 * 60_000).toISOString() };
   return JSON.parse((await makeBundle({ name: `ghcr.io/${ORGANISATION}/${about.app}`, digest: about.sealed, type: PERMIT, predicate }, key.sign, await key.publicKey())).toString());
+}
+
+/** A permit from before the key service was made again, word for word, with the key of today. Its day stays the day of the yes. */
+export async function permitAgain(store: Registry, key: Key, app: string, image: string, permit: any, now = new Date()): Promise<string> {
+  if (!NAME.test(app) || permit.app !== app || permit.environment !== "production" || !isDigest(image) || permit.image !== image || !said(permit)) throw new Error("only a permit for this app and this image in production is signed again");
+  return sign(store, key, app, image, permit, now);
 }
 
 async function sign(store: Registry, key: Key, name: string, digest: string, predicate: object, now: Date): Promise<string> {

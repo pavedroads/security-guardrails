@@ -3,9 +3,9 @@ import assert from 'node:assert/strict'
 import { generateKeyPairSync, sign as ed, sign as ecdsa } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { describe, test } from 'node:test'
-import { alarmWords, githubApps, pageOf, plain, sharedFileOf, tools, wrongWith } from '@pavedroads/specs'
-import { callFor, wrongWithAsk } from '@pavedroads/specs/api'
-import { standIn } from '@pavedroads/specs/stand-in'
+import { alarmWords, githubApps, pageOf, plain, sharedFileOf, tools, wrongWith } from '@pavedroads/company-specs'
+import { callFor, wrongWithAsk } from '@pavedroads/company-specs/api'
+import { standIn } from '@pavedroads/company-specs/stand-in'
 import { openPave } from '../calls.ts'
 import { TIMED } from '../outside.ts'
 import { permitImage, permitLook, permitSecret } from '../permit.ts'
@@ -22,7 +22,7 @@ const inside = (bundle: any): any => JSON.parse(Buffer.from(bundle.dsseEnvelope.
 test('which shared check a repository needs is the same everywhere', () => {
   assert.deepEqual([[...TOOLS].sort(), [...PLAIN].sort()], [[...tools].sort(), [...plain].sort()])
   for (const line of REPOSITORIES.split('\n').filter(Boolean)) { const name = line.split(':')[0]!; assert.equal(`${checkOf(name)}.yml`, sharedFileOf(name), name) }
-  assert.equal(settings.app, githubApps['pave-approval'])
+  assert.equal(settings.app, githubApps.approval)
 })
 test('each row of the table that is about one repository names one of ours: a row that fits none is silent, and one reader would be enough for its files', () => {
   const ours = [...TOOLS, ...PLAIN]
@@ -68,5 +68,5 @@ test('we speak with Pave as its description says', async t => {
   s.approval.keep.tell('R-1077', { record: 'R-1077', answer: 'yes', by: ['sofia-marques'], note: 'rehearsal' })
   await s.approval.letters()
   assert.ok(!s.approval.keep.untold().some(l => l.record === 'R-1077'))
-  assert.deepEqual([...new Set(pave.asked.map((a: any) => `${a.method} ${a.path.split('?')[0]} ${a.who}`))].sort(), ['GET /v1/approval/asks pave-approval', 'GET /v1/approval/records pave-approval', 'POST /v1/approval/answers pave-approval'])
+  assert.deepEqual([...new Set(pave.asked.map((a: any) => `${a.method} ${a.path.split('?')[0]} ${a.who}`))].sort(), ['GET /v1/approval/asks approval', 'GET /v1/approval/records approval', 'POST /v1/approval/answers approval'])
 })

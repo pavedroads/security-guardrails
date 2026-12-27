@@ -1,6 +1,6 @@
-// What pave-approval remembers: one small database beside the program. The passkeys lie in the same file (passkeys.ts).
+// What the approval service remembers: one small database beside the program. The passkeys lie in the same file (passkeys.ts).
 import { DatabaseSync } from 'node:sqlite'
-import { appOf } from '@pavedroads/specs/words'
+import { appOf } from '@pavedroads/company-specs/words'
 
 export type Answer = { request: string, digest: string, head: string, account: string, standIn: boolean, answer: 'yes' | 'no', reason: string, at: string }
 /** A yes for the same request when it said something else, with the text that they signed. `taken`: somebody took that yes back. */

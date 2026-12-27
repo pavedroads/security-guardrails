@@ -1,17 +1,27 @@
 #!/usr/bin/env bash
 # key-service/up: puts OpenBao on the approval machine, as root. Safe to run again: what is there stays.
 #   key-service/up                    the service and its three keys
-#   key-service/up app < app.pem      brings in the key of the GitHub App pave-approval, once. It touches no disk here
+#   key-service/up app < app.pem      brings in the key of the GitHub App `approval`, once. It touches no disk here
 #   key-service/up public FOLDER      writes the public halves: permit.pub and approval.jwks.json
+# All keys anew, while the approval page goes on. With BESIDE=yes in front, `app` and `public` speak to the second one:
+#   key-service/up beside             a second key service beside the first, on port 8210, with keys of its own
+#   key-service/up swap               the second takes the place of the first. What the first held stays in /opt/openbao/data.before
 set -euo pipefail
 cd "$(dirname "$0")"
 umask 077
 version=2.7.4
 sum=7798f67147dbde874f3169ded29fa1fb9978034a5eda2f03c190e2f8e4361816
-export BAO_ADDR=http://127.0.0.1:8200
+first=http://127.0.0.1:8200 second=http://127.0.0.1:8210 data=/opt/openbao/data units=/run/systemd/system
+export BAO_ADDR=$first; [[ ${BESIDE:-} != yes ]] || BAO_ADDR=$second
 
 let_in() { jq -n --rawfile p "/etc/openbao/$1.password" '{password: $p}' | curl -fsS -d @- "$BAO_ADDR/v1/auth/userpass/login/$1" | jq -r .auth.client_token; }
-answers() { for _ in $(seq 30); do curl -fsS -o /dev/null "$BAO_ADDR/v1/sys/health" 2>/dev/null && return; sleep 1; done; journalctl -u openbao -n 30 --no-pager >&2; return 1; }
+answers() { for _ in $(seq 30); do curl -fsS -o /dev/null "$BAO_ADDR/v1/sys/health" 2>/dev/null && return; sleep 1; done; journalctl -u "${1:-openbao}" -n 30 --no-pager >&2; return 1; }
+
+passwords() {
+  local who
+  for who in approval bring-app-key; do [[ -s /etc/openbao/$who.password ]] || openssl rand -hex 32 | tr -d '\n' > "/etc/openbao/$who.password"; done
+  chown root:openbao /etc/openbao/*.password; chmod 0440 /etc/openbao/*.password
+}
 
 service() {
   if ! command -v bao > /dev/null; then
@@ -23,8 +33,7 @@ service() {
     chmod 755 "$(dirname "$deb")"; chmod 644 "$deb"
     apt-get install -y -qq "$deb" > /dev/null
   fi
-  for who in pave-approval bring-app-key; do [[ -s /etc/openbao/$who.password ]] || openssl rand -hex 32 | tr -d '\n' > "/etc/openbao/$who.password"; done
-  chown root:openbao /etc/openbao/*.password; chmod 0440 /etc/openbao/*.password
+  passwords
   install -m 0640 -o root -g openbao openbao.hcl /etc/openbao/openbao.hcl
   install -d -m 0750 -o openbao -g openbao /var/log/openbao
   systemctl enable --now openbao
@@ -32,17 +41,46 @@ service() {
   curl -fsS "$BAO_ADDR/v1/sys/health" | jq -r '"OpenBao \(.version): ready \(.initialized), locked \(.sealed)"'
 }
 
+# The same program, the same chip and the same passwords. Its own folder, its own door, and a unit that is gone after the next start of the machine.
+beside() {
+  [[ ! -e $data.new ]] || { echo "$data.new is there already. Go on with it, or stop openbao-beside and take the folder away" >&2; return 1; }
+  passwords
+  install -d -m 0750 -o openbao -g openbao "$data.new"
+  sed "s|$first|$second|; s|127.0.0.1:8200|127.0.0.1:8210|; s|\"$data\"|\"$data.new\"|; s|/openbao.service/|/openbao-beside.service/|" openbao.hcl > /etc/openbao/beside.hcl
+  chown root:openbao /etc/openbao/beside.hcl; chmod 0640 /etc/openbao/beside.hcl
+  mkdir -p "$units/openbao-beside.service.d"
+  sed 's|/etc/openbao/openbao.hcl|/etc/openbao/beside.hcl|' /usr/lib/systemd/system/openbao.service > "$units/openbao-beside.service"
+  cp /etc/systemd/system/openbao.service.d/*.conf "$units/openbao-beside.service.d/"
+  chmod -R u=rwX,go=rX "$units"/openbao-beside.service*
+  systemctl daemon-reload; systemctl start openbao-beside
+  BAO_ADDR=$second answers openbao-beside
+  echo "the second key service answers on $second. Next: BESIDE=yes key-service/up app < app.pem"
+}
+
+swap() {
+  [[ ! -e $data.before ]] || { echo "$data.before is there from the last time. Take it away first" >&2; return 1; }
+  # It has to hold all three keys and let the approval service in. Otherwise nothing is touched.
+  local halves; halves=$(mktemp -d)
+  BAO_ADDR=$second public "$halves"; grep -q 'BEGIN PUBLIC KEY' "$halves/permit.pub"; rm -r "$halves"
+  BAO_ADDR=$second BAO_TOKEN=$(BAO_ADDR=$second let_in approval) bao write -field=signature transit/sign/approval-app/sha2-256 input=eA== > /dev/null
+  systemctl stop openbao-beside openbao
+  mv "$data" "$data.before"; mv "$data.new" "$data"
+  rm -r /etc/openbao/beside.hcl "$units/openbao-beside.service" "$units/openbao-beside.service.d"; systemctl daemon-reload
+  service
+  echo "the new keys count here from now on. Is all well? Then take $data.before away: whoever has it and the chip has the old keys"
+}
+
 app() {
   export BAO_TOKEN; BAO_TOKEN=$(let_in bring-app-key)
-  openssl pkcs8 -topk8 -nocrypt -outform DER | base64 -w0 | bao transit import transit/keys/pave-approval-app @/dev/stdin type=rsa-2048 > /dev/null
+  openssl pkcs8 -topk8 -nocrypt -outform DER | base64 -w0 | bao transit import transit/keys/approval-app @/dev/stdin type=rsa-2048 > /dev/null
   echo "the key of the App is in, and nobody gets it out"
 }
 
 public() {
-  export BAO_TOKEN; BAO_TOKEN=$(let_in pave-approval)
+  export BAO_TOKEN; BAO_TOKEN=$(let_in approval)
   mkdir -p "$1"
   bao read -format=json transit/keys/permit | jq -r '.data.keys["1"].public_key' > "$1/permit.pub"
-  bao read -format=json transit/keys/pave-approval-calls | jq '{keys: [{kty: "OKP", crv: "Ed25519", x: (.data.keys["1"].public_key | gsub("\\+"; "-") | gsub("/"; "_") | gsub("="; "")), kid: "pave-approval-calls", alg: "EdDSA", use: "sig"}]}' > "$1/approval.jwks.json"
+  bao read -format=json transit/keys/approval-calls | jq '{keys: [{kty: "OKP", crv: "Ed25519", x: (.data.keys["1"].public_key | gsub("\\+"; "-") | gsub("/"; "_") | gsub("="; "")), kid: "approval-calls", alg: "EdDSA", use: "sig"}]}' > "$1/approval.jwks.json"
   chmod 0644 "$1"/permit.pub "$1"/approval.jwks.json
 }
 
@@ -50,5 +88,7 @@ case "${1:-}" in
   '') service ;;
   app) app ;;
   public) public "$2" ;;
-  *) echo "key-service/up [app | public FOLDER]" >&2; exit 2 ;;
+  beside) beside ;;
+  swap) swap ;;
+  *) echo "key-service/up [app | public FOLDER | beside | swap]" >&2; exit 2 ;;
 esac

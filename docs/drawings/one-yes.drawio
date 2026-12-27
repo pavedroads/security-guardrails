@@ -53,7 +53,7 @@
     <mxCell id="machine-icon" value="" style="shape=image;html=1;aspect=fixed;imageAspect=1;strokeColor=none;fillColor=none;image=data:image/svg+xml,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI5NiIgaGVpZ2h0PSI5NiIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9IiM2QjUyQjAiIHN0cm9rZS13aWR0aD0iMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cGF0aCBkPSJNMjAgMTNjMCA1LTMuNSA3LjUtNy42NiA4Ljk1YTEgMSAwIDAgMS0uNjctLjAxQzcuNSAyMC41IDQgMTggNCAxM1Y2YTEgMSAwIDAgMSAxLTFjMiAwIDQuNS0xLjIgNi4yNC0yLjcyYTEuMTcgMS4xNyAwIDAgMSAxLjUyIDBDMTQuNTEgMy44MSAxNyA1IDE5IDVhMSAxIDAgMCAxIDEgMXoiIC8+PC9zdmc+;" vertex="1" parent="machine">
      <mxGeometry x="15" y="10" width="22" height="22" as="geometry" />
     </mxCell>
-    <UserObject label="&lt;b style=&quot;font-size:21px;color:#4B3785&quot;&gt;The desk&lt;/b&gt;&lt;br&gt;&lt;font face=&quot;Courier New&quot; style=&quot;font-size:15.64px&quot;&gt;pave-approval&lt;/font&gt; looks at the proofs itself" link="https://github.com/pavedroads/security-guardrails/blob/main/approval/desk.ts" id="desk">
+    <UserObject label="&lt;b style=&quot;font-size:21px;color:#4B3785&quot;&gt;The desk&lt;/b&gt;&lt;br&gt;looks at every proof itself" link="https://github.com/pavedroads/security-guardrails/blob/main/approval/desk.ts" id="desk">
      <mxCell style="rounded=1;absoluteArcSize=1;arcSize=14;html=1;whiteSpace=wrap;fillColor=#F2EEFB;strokeColor=#B0A0DC;strokeWidth=2;align=left;verticalAlign=middle;spacing=10;spacingLeft=4;spacingRight=0;fontFamily=Helvetica;fontSize=17;fontColor=#594C80;fontStyle=0;" vertex="1" parent="machine">
       <mxGeometry x="14" y="44" width="384" height="76" as="geometry" />
      </mxCell>

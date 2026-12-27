@@ -1,6 +1,6 @@
 // What a change of cell files does: it stops something, starts it again, goes back, or ends an app. The files say so, never what Pave calls it.
 import { isDeepStrictEqual } from 'node:util'
-import { appOf } from '@pavedroads/specs/words'
+import { appOf } from '@pavedroads/company-specs/words'
 import { readFile } from './app-file.ts'
 import type { Change } from './table.ts'
 

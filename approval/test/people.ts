@@ -1,5 +1,5 @@
 // The company of the example, for tests: five invented teams, fifteen invented people, and real accounts that nobody has.
-import { robots } from '@pavedroads/specs/words'
+import { robots } from '@pavedroads/company-specs/words'
 import { parse } from 'yaml'
 import { type Company, readCompany } from '../company.ts'
 import type { Account } from '../requests.ts'
@@ -15,7 +15,9 @@ export const TEAMS = {
 } as const
 export const teamText = (name: keyof typeof TEAMS, change: (members: string) => string = m => m, invented = true, buddy: string = TEAMS[name][0]): string => team(name, buddy, change(TEAMS[name][1]), invented)
 export const REPOSITORIES = `.github: platform\ncompany-handbook: platform\ncompany-org: security\ncompany-specs: platform\nplatform-agents: platform\nplatform-archetypes: platform\nplatform-cli: platform\nplatform-clusters: platform\nplatform-deployments: platform\nplatform-images: platform\nplatform-workflows: platform\nproduct-api-ledger: settlement\nproduct-api-payments: checkout\nproduct-api-payouts: settlement\nproduct-api-refunds: checkout\nproduct-web-merchant-app: merchants\nsecurity-guardrails: security\nsecurity-scanning: security\nsecurity-scanning-results: security\nteam-checkout: checkout\nteam-platform: platform\n`
-/** The same list from before the type of an app stood in front. Only for the tests in which a repository gets its name of today. */
+/** What the repository of an app was called before: the name in the middle, and its first one. These names go when nothing in production was signed under them any more. */
+export const older = (repository: string): [string, string] => [repository.replace(/^product-/, 'app-'), repository.replace(/^product-[a-z]+-/, '')]
+/** The same list with the first name of each app. Only for the tests in which a repository gets its name of today. */
 export const OLDER = REPOSITORIES.replaceAll(/product-(?:api|web)-/g, '')
 
 export function files(more: Record<string, string> = {}): Map<string, string> {
@@ -38,7 +40,7 @@ export const workFiles = (more: Record<string, string> = {}): Record<string, str
 export const atWork = (more: Record<string, string> = {}): Company => company(workFiles(more))
 const NUMBERS: Record<string, number> = {
   'a-reader': 14, evil: 66, 'web-flow': robots['web-flow'], 'dependabot[bot]': robots.dependabot, 'github-actions[bot]': robots['github-actions'],
-  ...Object.fromEntries((['pave', 'pave-approval', 'org-admin', 'org-settings', 'security-scanning'] as const).map(app => [`pavedroads-${app}[bot]`, robots[app]])),
+  ...Object.fromEntries((['platform', 'approval', 'org-admin', 'org-settings', 'security-scanning'] as const).map(app => [`pavedroads-${app}[bot]`, robots[app]])),
   ...Object.fromEntries([files().get('accounts.yaml')!, workFiles()['accounts.yaml']!].flatMap(text => Object.entries<any>(parse(text)).map(([name, line]) => [name, line.number ?? line]))),
 }
 /** An account as GitHub shows it. Robots have their real numbers, and people the ones in the lists above. Anybody else gets a number that nobody here has. */

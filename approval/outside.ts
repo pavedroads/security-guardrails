@@ -7,7 +7,7 @@
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
-import { isRobot } from '@pavedroads/specs/words'
+import { isRobot } from '@pavedroads/company-specs/words'
 import { parse } from 'yaml'
 import { type Company, isInvented, onGitHub, readCompany } from './company.ts'
 import { ask, type OpenLook } from './counter.ts'
@@ -41,7 +41,7 @@ const part = (cluster: string, name: string): string => `${cluster} ${name}`, co
 /** `fine` may also give the reason: the page opens, and says itself what is wrong. */
 type Page = [name: string, address: string, fine: (status: number, text: string) => boolean | string, repository: string, tier: 'critical' | 'standard', key: string, app?: string]
 const open = (status: number): boolean => status < 400
-const forAYes = (status: number, text: string): boolean | string => {
+const saysItIsWell = (status: number, text: string): boolean | string => {
   try { const { ok, why } = JSON.parse(text); return (status === 200 && ok === true) || (typeof why === 'string' && why) } catch { return false }
 }
 
@@ -128,7 +128,7 @@ export class Outside {
     const { look } = this.#o
     return this.#opens([
       ['the portal', look.at('portal'), open, 'platform-clusters', 'standard', part('platform', PART.portal)], ['the sign-in', `${look.at('login')}/realms/pavedroads/.well-known/openid-configuration`, open, 'platform-clusters', 'critical', part('platform', PART.signIn)],
-      ['the page for a yes', `${look.mine}/health`, forAYes, 'security-guardrails', 'critical', 'the page for a yes'],
+      ['the approval page', `${look.mine}/health`, saysItIsWell, 'security-guardrails', 'critical', 'the approval page'],
       ['our store of images', `${look.store}/v2/`, s => s === 200 || s === 401, 'platform-clusters', 'critical', 'our store of images'],
       // The copies of every database lie there, those of the run records, and the files of the apps.
       ['the store of files', `${look.at('files')}/healthz`, open, 'platform-clusters', 'critical', 'the store of files'],
@@ -232,7 +232,7 @@ export class Outside {
     return out
   }
 
-  /** What the page for a yes has seen in `company-org` and `security-guardrails` that did not come through it. */
+  /** What the approval page has seen in `company-org` and `security-guardrails` that did not come through it. */
   async #past(): Promise<Trouble[]> {
     return (await this.#o.past?.() ?? []).map(({ repository, commit }) => ({ key: `commit-came-past-us ${repository} ${commit}`, word: 'commit-came-past-us', says: '', since: this.#o.now().toISOString(), repository, tier: 'critical' as const, security: true as const }))
   }
@@ -290,7 +290,7 @@ export class Outside {
   /** An open alarm of our own that this machine has forgotten. An issue of anybody else is none, whatever it says. */
   async #find(trouble: Trouble): Promise<number | undefined> {
     const all = await this.#o.github.all(trouble.repository, `issues?state=open&labels=${labelOf(trouble)}`, { rights: RIGHTS })
-    return all.find(i => isRobot(i.user, 'pave-approval') && String(i.body).includes(mark(trouble)))?.number
+    return all.find(i => isRobot(i.user, 'approval') && String(i.body).includes(mark(trouble)))?.number
   }
 
   #page(trouble: Trouble): string { return `${this.#o.look.site}/${trouble.word === 'look-inside' ? 'do/look-inside-production' : `alarms/${trouble.word}`}/` }
@@ -336,7 +336,7 @@ export const mark = (trouble: Trouble): string => `<!-- pave-outside ${trouble.s
 const SIGN = 'sign-of-life', signOf = (at: Date): string => `<!-- looked ${at.toISOString()} -->`
 /** The issue with the last sign, and its time. A stranger may write an issue here too, and it is none. */
 export async function lastSign(github: GitHub): Promise<{ number: number, at: string | undefined } | undefined> {
-  const issue = (await github.all('security-guardrails', `issues?state=all&labels=${SIGN}`, { rights: RIGHTS })).find(i => isRobot(i.user, 'pave-approval'))
+  const issue = (await github.all('security-guardrails', `issues?state=all&labels=${SIGN}`, { rights: RIGHTS })).find(i => isRobot(i.user, 'approval'))
   return issue && { number: issue.number, at: /<!-- looked (\S+) -->/.exec(String(issue.body))?.[1] }
 }
 
