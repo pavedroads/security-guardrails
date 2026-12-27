@@ -9,7 +9,7 @@ import { type Cell, type Request, type Pull, digestsOf, isPractice, readCommit, 
 import { toOutside } from './app-file.ts'
 import { newSince, plain } from './sheet.ts'
 import { checkOf } from './table.ts'
-import { type App, appNamed, asWeCallThem, shortName, speaksFor } from './company.ts'
+import { type App, appNamed, asWeCallThem, type Company, shortName, speaksFor } from './company.ts'
 import { list } from './words.ts'
 
 /** `again`: whose yes was for something else, so they are asked again. */
@@ -24,7 +24,7 @@ type Options = {
   asker?: (record: string) => string | undefined
   production?: Production
   everywhere?: boolean                   // false: tools and lists wait for their yes only when Pave opened the pull request
-  hurry?: { covers: (request: Request) => void }          // what one of Security has decided in a hurry (hurry.ts)
+  hurry?: { covers: (request: Request, company: Company) => void }          // what one of Security has decided in a hurry (hurry.ts)
   log?: (line: string) => void
 }
 const WRITE: Rights = { checks: 'write', contents: 'read' }
@@ -131,7 +131,7 @@ export class Desk {
       change.problems!.push(...proofs.filter(p => p.holds).map(p => p.says))
     }
     if (repository === 'company-org' && world.real.length > 1) request.change.leavesOneAlone = this.#o.around.realAfter(world, request.change.files) < 2
-    this.#o.hurry?.covers(request)
+    this.#o.hurry?.covers(request, world.company)
     return this.judged(request, world, proofs)
   }
 

@@ -55,9 +55,9 @@ export class Keep {
     const all = this.db.prepare('SELECT * FROM answers WHERE request = ? ORDER BY at, rowid').all(kept(request)) as any[]
     return [...Map.groupBy(all, a => a.digest).values()].reverse().map(said => ({ text: said[0].text, answers: [...new Map(said.map(a => [a.account, { ...a, standIn: a.stand_in === 1, taken: a.void !== null }])).values()] }))
   }
-  /** "That was not me", or Security puts somebody out: every yes of theirs that nobody has used yet is asked again. A no of theirs stands: nobody lets something in because the one who stopped it has gone. */
-  takeBack(account: string, why: string): number {
-    return Number(this.db.prepare(`UPDATE answers SET void = ? WHERE account = ? AND answer = 'yes' AND void IS NULL AND request NOT IN (SELECT repository || '/' || number FROM let_in) AND 'answered ' || request NOT IN (SELECT name FROM facts)`).run(`${now()} ${why}`, account).changes)
+  /** "That was not me", or Security puts somebody out: every yes of theirs that nobody has used yet is asked again. A no of theirs stands: nobody lets something in because the one who stopped it has gone. From and until: when this name was theirs. */
+  takeBack(account: string, why: string, from = '', until = '~'): number {
+    return Number(this.db.prepare(`UPDATE answers SET void = ? WHERE account = ? AND at >= ? AND at < ? AND answer = 'yes' AND void IS NULL AND request NOT IN (SELECT repository || '/' || number FROM let_in) AND 'answered ' || request NOT IN (SELECT name FROM facts)`).run(`${now()} ${why}`, account, from, until).changes)
   }
   /** All of it, or nothing: also when this machine stops in the middle. */
   together<T>(all: () => T): T {

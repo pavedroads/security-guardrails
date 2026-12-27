@@ -10,7 +10,7 @@ export type App = { app: string, repository: string, team: string }
 export type Company = {
   teams: Map<string, Team>
   accounts: Map<string, string>            // a real account, and the person behind it
-  numbers: Map<string, number>             // GitHub's number of each real account. GitHub may call it something else by now
+  numbers: Map<string, number>             // GitHub's number of each real account that has one here. GitHub may call it something else by now
   owners: string[]                         // the people behind the owners in strong-accounts.yaml
   repositories: Map<string, string>        // a repository, and its team
   apps: Map<string, App>                   // each app by its own name. Nothing else here says which repository belongs to which app
@@ -83,9 +83,15 @@ export function readTeam(text: string | undefined, today = new Date().toISOStrin
   }
 }
 
+/** What accounts.yaml says about each name: the person behind it, and the number that GitHub gave the account for good. */
+export function accountsIn(text: string | undefined): Pick<Company, 'accounts' | 'numbers'> {
+  const all = lines(text)
+  return { accounts: new Map(all.map(([name, line]) => [name, small(line?.person ?? name)])), numbers: new Map(all.map(([name, line]) => [name, Number(line?.number ?? line)] as const).filter(([, number]) => Number.isSafeInteger(number) && number > 0)) }
+}
+
 export function readCompany(files: Map<string, string>, now = new Date()): Company {
   const today = now.toISOString().slice(0, 10)
-  const real = lines(files.get('accounts.yaml')), accounts = new Map(real.map(([name, line]) => [name, small(line?.person ?? name)]))
+  const { accounts, numbers } = accountsIn(files.get('accounts.yaml'))
   const teams = new Map<string, Team>()
   for (const [path, text] of files) {
     if (!/^teams\/[a-z0-9-]+\.yaml$/.test(path)) continue
@@ -97,8 +103,7 @@ export function readCompany(files: Map<string, string>, now = new Date()): Compa
   const repositories = repositoriesIn(files.get('repositories.yaml'))
   const owners = Object.values<any>(new Map(lines(files.get('strong-accounts.yaml'))).get('github') ?? {}).map(small).filter(name => accounts.has(name)).map(name => accounts.get(name)!)
   return {
-    accounts, teams, owners: [...new Set(owners)],
-    numbers: new Map(real.map(([name, line]) => [name, Number(line?.number ?? line)])),
+    accounts, numbers, teams, owners: [...new Set(owners)],
     // Who owns these two can't depend on a file that somebody wants to change.
     repositories: new Map([...repositories.map(({ name, team }) => [name, team] as const), ['company-org', 'security'], ['security-guardrails', 'security']]),
     apps: new Map(repositories.flatMap(({ name, team }) => { const app = appOf(name); return app ? [[app, { app, repository: name, team }] as const] : [] })),

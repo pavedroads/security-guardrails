@@ -79,7 +79,7 @@ export class Approval {
   async standIns(company: Company): Promise<void> {
     if (!this.#seed) return
     for (const team of company.teams.values()) for (const { name } of team.members) {
-      if (!team.invented || company.accounts.has(name) || this.hurry.isOut(name) || this.passkeys.keysOf(name, true).length) continue
+      if (!team.invented || company.accounts.has(name) || this.hurry.isOut(name, company) || this.passkeys.keysOf(name, true).length) continue
       const key = new StandInKey(this.#seed, name, new URL(this.settings.address).origin)
       const id = await this.passkeys.addKey(name, key.register(await this.passkeys.askKey(name) as any), true)
       this.passkeys.confirm(id, { account: 'the rehearsal', what: this.passkeys.confirmText(id) })
@@ -166,7 +166,7 @@ export class Approval {
       me = this.visitors.who(q.headers.cookie)?.toLowerCase()
       if (!me) { if (wantsPage) return go(`/sign-in?to=${encodeURIComponent(url.pathname)}`); throw new Stop(401, 'Sign in first.') }
       const { company } = await this.around.now()
-      if (this.hurry.isOut(me, company.numbers.get(me))) throw new Stop(403, 'Security has put you out. Call them: two people can let you in again.')
+      if (this.hurry.isOut(me, company)) throw new Stop(403, 'Security has put you out. Call them: two people can let you in again.')
       if (!known(company, me)) throw new Stop(403, 'You are signed in, but you stand in no team file and in no list of accounts. The lead of your team writes your line into company-org.')
       const moved = wantsPage && newAddress(company, url.pathname)
       if (moved) return go(moved)

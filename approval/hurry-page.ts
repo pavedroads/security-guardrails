@@ -1,6 +1,6 @@
 // The pages for a bad hour. Few words, one thing after the other. First somebody chooses, and only the next page does it, with the whole name on it and on its button.
-import { type Choice, ENDS, type Event, type Hurry, type Step, type What } from './hurry.ts'
-import { byHand, signIn } from './hurry-words.ts'
+import { type Choice, ENDS, type Event, exactly, type Hurry, type Step, type What } from './hurry.ts'
+import { byHand } from './hurry-words.ts'
 import { shortName } from './company.ts'
 import { clock, safe, shell, teamName } from './page.ts'
 import { type Passkeys, Refused } from './passkeys.ts'
@@ -24,7 +24,7 @@ function heading(hurry: Hurry, e: Event, world?: World): string {
   if (e.what !== 'out') return (e.ended ? OVER : IS)[e.what](e)
   const waits = (step: string): boolean => hurry.steps(e.n).some(s => s.step === step && !s.done)
   if (!e.ended) return waits('sign-in') ? `${who(e)} is out here, and their sign-in is still open` : IS.out(e)
-  if (hurry.isOut(e.about, e.more.numbers?.[0])) return `${who(e)} is out once more`
+  if (hurry.outAgain(e)) return `${who(e)} is out once more`
   return waits('sign-in again') || (world && theirLine(hurry, e, world)?.done === false) ? `${who(e)} may come in again, and is not in yet` : OVER.out(e)
 }
 const STEP: Record<string, string> = { issue: 'Told', pave: 'Pave', 'sign-in': 'Sign-in', 'issue again': 'Told again', 'pave again': 'Pave again', 'sign-in again': 'Sign-in again' }
@@ -68,7 +68,7 @@ async function choose(hurry: Hurry, what: 'out' | 'block' | 'agent', me: string,
   if (what === 'out') return page('Put somebody out', `
 <h1>Who has to go?</h1>
 <p>Nothing happens yet.</p>
-${hurry.people(world).map(t => `<h2>${safe(teamName(t.team))}</h2>\n<ul class="rows">${t.names.map(n => row(`/hurry/out/${n.name}`, n.role === 'real account' ? n.name : full(n.name), n.role, n.out ? 'is out already' : '')).join('')}</ul>`).join('\n')}`, me)
+${hurry.people(world).map(t => `<h2>${safe(teamName(t.team))}</h2>\n<ul class="rows">${t.names.map(n => row(`/hurry/out/${n.name}`, n.role === 'real account' ? n.name : full(n.name), n.role, n.out ? `is out already${n.numbers ? `, ${n.numbers}` : ''}` : '')).join('')}</ul>`).join('\n')}`, me)
   if (what === 'block') {
     const places = await hurry.places(), images = [...new Map(places.map(p => [p.image, places.filter(q => q.image === p.image)])).entries()]
     return page('Block an image', `
@@ -94,7 +94,7 @@ ${images.length ? '' : '<p class="state no"><b>GitHub does not name our images n
 
 function one(choice: Choice, path: string, me: string, hurry: Hurry, { company }: World, alone: boolean): string {
   const role = choice.what === 'out' ? company.teams.get(choice.more.team ?? '')?.members.find(m => m.name === choice.about)?.role : undefined
-  const about = choice.what === 'out' ? `${choice.about}${role ? `, ${role} in ${teamName(choice.more.team!)}` : ', a real account'}` : choice.about
+  const about = choice.what === 'out' ? `${exactly(choice.about, choice.more)}${role ? `, ${role} in ${teamName(choice.more.team!)}` : ', a real account'}` : choice.about
   return page(choice.heading, `
 <h1>${safe(choice.heading)}</h1>
 <p class="exactly">${safe(about)}</p>
@@ -151,26 +151,22 @@ function inClusters(hurry: Hurry, e: Event, { listed }: World): { done: boolean,
 
 /** Letting a real person in takes their line in company-org too. It went when they were put out, and Pave asks for it again. */
 function theirLine(hurry: Hurry, e: Event, world: World): { done: boolean, says: string } | undefined {
-  if (e.what !== 'out' || !e.ended || e.standIn || hurry.isOut(e.about, e.more.numbers?.[0])) return undefined
+  if (e.what !== 'out' || !e.ended || e.standIn || hurry.outAgain(e)) return undefined
   const record = hurry.recordOf(e.n, 'pave again')
-  if (hurry.listed(e, world)) {
-    // The sign-in reads company-org every half minute, and needs some seconds to open the account. "Told again" waits for the line too, so it says since when it stands there.
-    const since = hurry.steps(e.n).find(s => s.step === 'issue again')?.done, read = !!since && Date.parse(since) < Date.now() - 40_000
-    return { done: read, says: read ? 'it stands in company-org again' : 'it stands in company-org again. The sign-in reads it within half a minute' }
-  }
+  if (hurry.listed(e, world)) return { done: true, says: 'it stands in company-org again' }
   return { done: false, says: `it is not back in company-org yet, and without it they get in nowhere. ${record ? `Pave asks for it, and one from Security reads it: <a href="/requests/${record}">${record}</a>` : 'Pave asks for it as soon as it answers'}` }
 }
 
 function happened(hurry: Hurry, e: Event, me: string, standIn: boolean, world: World): string {
-  const { company } = world, steps = hurry.steps(e.n), orders = hurry.orders(e.n), ends = hurry.ends(e.n), refusal = hurry.mayEnd(e, me, standIn, world), there = inClusters(hurry, e, world), line = theirLine(hurry, e, world), key = e.what === 'not-me' && !e.ended
+  const { company } = world, steps = hurry.steps(e.n), ends = hurry.ends(e.n), refusal = hurry.mayEnd(e, me, standIn, world), there = inClusters(hurry, e, world), line = theirLine(hurry, e, world), key = e.what === 'not-me' && !e.ended
   const waits = steps.some(s => !s.done) || there?.done === false || line?.done === false, item = (done: boolean, name: string, says: string): string => `<li class="${done ? 'fine' : 'missing'}"><b>${done ? 'Done' : 'Waits'}</b> ${name}: ${says}</li>`
   const say = (s: Step): string => /^https:\/\/github\.com\/pavedroads\/[\w.-]+\/issues\/\d+$/.test(s.says ?? '') ? `<a href="${safe(s.says)}">An issue calls ${e.what === 'not-me' ? 'Security' : 'whoever has to know'}</a>` : safe(s.says ?? 'On its way')
-  const items = steps.flatMap(s => { const said = s.step.startsWith('sign-in') ? signIn(e, s, orders, line?.done) : []; return said.length ? said.map(one => item(one.done, STEP[s.step]!, safe(one.says))) : [item(Boolean(s.done), safe(STEP[s.step] ?? s.step), say(s))] })
+  const items = steps.map(s => item(Boolean(s.done), safe(STEP[s.step] ?? s.step), say(s)))
   return page(heading(hurry, e, world), `
-<h1>${safe(heading(hurry, e, world))}</h1>
+<h1>${safe(heading(hurry, e, world))}</h1>${e.more.accounts?.length ? `\n<p class="exactly">${safe(exactly(e.about, { ...e.more, who: e.who }))}</p>` : ''}
 <p class="state ${e.ended ? 'passes' : 'no'}"><b>${clock(e.at)}.</b> ${safe(shortName(company, e.by))}: ${safe(e.reason)}${e.standIn ? ' (rehearsal)' : ''}</p>
 <ul class="proofs"${waits ? ' data-waits="yes"' : ''}><li class="fine"><b>Done</b> Here, at once</li>${items.join('')}${line ? item(line.done, 'Their line', line.says) : ''}${there ? item(there.done, 'Clusters', there.says) : ''}</ul>
-${byHand(e, steps, orders, e.ended ? ends[0]?.account ?? e.by : e.by)}
+${byHand(e, steps, e.ended ? ends[0]?.account ?? e.by : e.by)}
 ${line ? '<p>They need a new passkey, because theirs are gone. They add it <a href="/keys">on the page of the passkeys</a>, and somebody from Security confirms it.</p>' : ''}
 ${there && e.ended && !e.standIn ? `<p>The clusters go on refusing it until somebody from Platform takes it back on their machine:</p>\n<p class="exactly">blocked/lift ${safe(e.about)}</p>` : ''}
 ${!e.ended && hurry.silent() && waits ? `<p>Pave is silent. ${e.what === 'not-me' && e.more.record ? `Is that version live? <a href="${HAND}">Go back by hand</a>. ` : ''}What waits goes out by itself when Pave is back.</p>` : ''}
