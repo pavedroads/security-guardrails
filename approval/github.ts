@@ -129,6 +129,14 @@ export class GitHub {
     return JSON.parse(text)
   }
 
+  /** Opens an issue for these accounts. GitHub refuses the whole issue when one of them can't get it: it has another name there by now, or it has not come in yet. Then the issue goes out without them, because an alarm counts more than whose it is. */
+  async issue(repository: string, { assignees = [], ...issue }: { title: string, body: string, labels?: string[], assignees?: string[] }, rights: Rights): Promise<{ number: number }> {
+    try { return await this.send('POST', repository, 'issues', { ...issue, ...(assignees.length ? { assignees } : {}) }, rights) } catch (error) {
+      if (!assignees.length || !(error instanceof Said) || error.status !== 422) throw error
+      return this.send('POST', repository, 'issues', issue, rights)
+    }
+  }
+
   /** The text of a file at one commit. Undefined: there is none. */
   async file(repository: string, path: string, ref: string): Promise<string | undefined> {
     const { status, text } = await this.get(repository, `contents/${path.split('/').map(encodeURIComponent).join('/')}?ref=${ref}`, { accept: 'application/vnd.github.raw+json', missing: true })

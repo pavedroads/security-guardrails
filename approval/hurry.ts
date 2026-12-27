@@ -307,7 +307,7 @@ export class Hurry {
       if (again) return this.#tellEnd(e)
       const { repository, title, body, assignees } = this.issue(e, company)
       const all = await github.all(repository, 'issues?state=all&labels=alarm', { rights: ISSUES }), same = all.find(i => String(i.body).includes(`<!-- in a hurry ${e.n} ${e.at} -->`))
-      const { number } = same ?? await github.send('POST', repository, 'issues', { title, body, labels: ['alarm'], ...(assignees.length ? { assignees } : {}) }, ISSUES)
+      const { number } = same ?? await github.issue(repository, { title, body, labels: ['alarm'], assignees }, ISSUES)
       return `https://github.com/pavedroads/${repository}/issues/${number}`
     }
     if (!pave) throw new Error('Pave is not there')

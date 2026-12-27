@@ -685,6 +685,19 @@ describe('A new passkey', () => {
     await s.approval.round(); await s.approval.round()
     assert.deepEqual([issues(s)[0].state, issues(s)[0].said], ['closed', ['Somebody confirmed it at the console of the approval machine. The passkey counts now.']])
   })
+  test('an issue of a stranger with its number is not ours: its owner is told all the same', async t => {
+    const s = await begin(t), v = await s.visitor('an-owner'), made: any = s.key('an-owner', SEED).register(JSON.parse((await v.ask('POST', '/keys/ask', {})).text))
+    // Whoever makes a passkey knows its number before we do.
+    issues(s).push({ number: 1, state: 'open', title: 'A question', user: account('a-stranger'), assignees: [], labels: [], body: `<!-- new passkey ${made.id.slice(0, 12)} -->` })
+    await v.ask('POST', '/keys/add', made); await s.approval.newKeys.round()
+    assert.deepEqual(issues(s).map(i => [i.title, i.assignees]), [['A question', []], ['A new passkey waits for its yes', ['an-owner']]])
+  })
+  test('GitHub gives the issue to nobody under this name: it opens all the same, and holds up no other', async t => {
+    const s = await begin(t)
+    s.github.unknown.add('an-owner')
+    await make(s, 'an-owner'); await make(s, 'another-owner')
+    assert.deepEqual(issues(s).map(i => i.assignees), [[], ['another-owner']])
+  })
   test('whoever is asked and has no passkey that counts reads what to do next', async t => {
     const s = await begin(t), { number } = s.change('sofia-marques'), v = await s.visitor('an-owner')
     await s.approval.round()

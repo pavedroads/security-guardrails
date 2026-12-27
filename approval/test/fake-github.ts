@@ -21,6 +21,8 @@ export class FakeGitHub {
   /** Names that a repository had before, and the one it has now. */
   moved = new Map<string, string>()
   asked: string[] = []
+  /** Names that GitHub gives no issue to: the account has another name by now, or never came in. It refuses the whole issue then. */
+  unknown = new Set<string>()
   down = false
   /** How many milliseconds an answer takes, and how many questions were on their way at the same time. */
   slow = 0
@@ -143,6 +145,7 @@ export class FakeGitHub {
     }
     if (rest === 'check-runs' && q.method === 'POST') { const check = { id: repo.checks.length + 1, app: { id: 6385411 }, ...body }; repo.checks.push(check); return send(201, check) }
     if ((m = /^check-runs\/(\d+)$/.exec(rest)) && q.method === 'PATCH') return send(200, Object.assign(repo.checks[Number(m[1]) - 1], body))
+    if (rest === 'issues' && q.method === 'POST' && body.assignees?.some((name: string) => this.unknown.has(name))) return send(422, { message: 'Validation Failed', errors: [{ value: body.assignees, resource: 'Issue', field: 'assignees', code: 'invalid' }] })
     if (rest === 'issues' && q.method === 'POST') { const issue = { number: repo.issues.length + 1, state: 'open', user: account('pavedroads-pave-approval[bot]'), performed_via_github_app: { id: 6385411 }, assignees: [], ...body, labels: (body.labels ?? []).map((name: string) => ({ name })) }; repo.issues.push(issue); return send(201, issue) }
     if (rest === 'issues') return send(200, page(repo.issues.filter(i => (query.get('state') === 'all' || i.state === (query.get('state') ?? 'open')) && (query.get('labels') ?? '').split(',').filter(Boolean).every(l => i.labels.some((x: any) => x.name === l)))))
     if ((m = /^issues\/(\d+)\/events$/.exec(rest))) return send(200, page(repo.events[Number(m[1])] ?? []))
