@@ -1,6 +1,7 @@
 // One whole pave-approval for a test: real HTTP, a small GitHub, a small sign-in, and the people of the example.
 import { GitHub } from '../github.ts'
 import type { Production } from '../desk.ts'
+import type { Account } from '../requests.ts'
 import type { Pave } from '../calls.ts'
 import { Visit } from '../rehearse.ts'
 import { Approval, type Settings } from '../server.ts'
@@ -28,7 +29,7 @@ export async function begin(t: any, org: Record<string, string> = {}, parts: { p
   const visitor = async (name: string): Promise<Visit> => { const v = new Visit(ADDRESS, at); await v.signIn(signIn.as(name)); return v }
   const key = (name: string, seed = SEED): StandInKey => new StandInKey(seed, name, ADDRESS)
   /** A pull request in refunds that one of us wrote, with our own check green on it. */
-  const change = (actor: string, branch = 'a-branch', files: Record<string, string | undefined> = { 'src/server.ts': 'two\n' }, repository = app): { number: number, head: string } => {
+  const change = (actor: string | Account, branch = 'a-branch', files: Record<string, string | undefined> = { 'src/server.ts': 'two\n' }, repository = app): { number: number, head: string } => {
     const head = github.push(repository, branch, actor, files)
     github.green(repository, head, 'app')
     return { number: github.pull(repository, branch, actor), head }

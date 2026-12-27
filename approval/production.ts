@@ -1,6 +1,6 @@
 // What we look at ourselves before a yes to production counts, never at what Pave says about it. Then the permit.
 import { createHash, verify } from 'node:crypto'
-import { buildHome, namesOf } from '@pavedroads/specs/words'
+import { buildHome, isRobot, namesOf, type robots } from '@pavedroads/specs/words'
 import { parse } from 'yaml'
 import { isBack } from './cell-file.ts'
 import type { App } from './company.ts'
@@ -12,15 +12,15 @@ import { clock } from './page.ts'
 import { type Key, permitImage, permitSecret } from './permit.ts'
 import { BUILD_RECORD, CannotLook, type Checker, NoProof, PARTS_LIST, READY, type Statement, besideImage, workflow } from './proofs.ts'
 import { Missing, type Registry, isDigest } from './registry.ts'
-import { type Cell, PAVE, type Request } from './requests.ts'
+import type { Cell, Request } from './requests.ts'
 import { plain } from './sheet.ts'
 import { PERMIT, pae } from './statement.ts'
 import { type VersionAsk, versionLooks } from './tool.ts'
 import { cameThrough, orgWaits, type World } from './world.ts'
 
-export const MINUTES = 30, PORTHOS = 'pavedroads-porthos[bot]', RESULTS = 'security-scanning-results', ORG_ADMIN = 'pavedroads-org-admin[bot]'
+export const MINUTES = 30, RESULTS = 'security-scanning-results'
 /** Did one of our Apps make this commit on GitHub, signed by GitHub? A name inside a commit alone says nothing: anybody can write any name there. */
-const made = (c: any, parents: number, ...apps: string[]): boolean => c?.commit?.verification?.verified === true && c.committer?.login === 'web-flow' && apps.includes(c.author?.login) && c.parents?.length === parents
+const made = (c: any, parents: number, ...apps: (keyof typeof robots)[]): boolean => c?.commit?.verification?.verified === true && isRobot(c.committer, 'web-flow') && isRobot(c.author, ...apps) && c.parents?.length === parents
 /** `numbers`: the repositories that GitHub has under a name of this app, each with its number (desk.ts). */
 type Options = { github: GitHub, numbers: (app: App) => Promise<{ name: string, number: string }[]>, keep: Pick<Keep, 'fact' | 'setFact' | 'wasLetIn'>, address: string, store: Registry, key: Key, check: Checker, organisation: string, app: number, lookTool?: string, now?: () => Date }
 
@@ -102,7 +102,7 @@ export function production({ github, numbers, keep, address, store, key, check, 
     } else {
       all = await github.all(name, `commits?sha=${commit}`, { most: 300 })
       // GitHub's own first commit, when `people.yml` in company-org makes the repository, and after it one of Pave with the starter code. Everything later needs its yes.
-      if (made(all.at(-1), 0, ORG_ADMIN, PAVE)) { all.pop(); if (made(all.at(-1), 1, PAVE)) all.pop() }
+      if (made(all.at(-1), 0, 'org-admin', 'pave')) { all.pop(); if (made(all.at(-1), 1, 'pave')) all.pop() }
     }
     const open: string[] = []
     for (const c of all) if (!await cameThrough(github, keep, app, name, c.sha)) open.push(String(c.sha))
@@ -175,7 +175,7 @@ export function production({ github, numbers, keep, address, store, key, check, 
   async function held(image: string): Promise<string | undefined> {
     try {
       const all = await github.all(RESULTS, 'issues?state=open&labels=holds', { rights: { issues: 'read', metadata: 'read' } })
-      const ours = all.filter(i => i.user?.login === PORTHOS && !i.pull_request && String(i.body).includes(image))
+      const ours = all.filter(i => isRobot(i.user, 'security-scanning') && !i.pull_request && String(i.body).includes(image))
       return ours.length ? `Porthos holds it up: ${ours.length === 1 ? 'one finding' : `${ours.length} findings`}. The team and Security can read ${ours.length === 1 ? 'it' : 'them'} in ${RESULTS}` : undefined
     } catch (error) { if (error instanceof Said && error.status === 422) return 'We can\'t read whether it holds something up'; throw error }
   }

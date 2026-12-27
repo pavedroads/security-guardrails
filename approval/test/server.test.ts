@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 import { Visit } from '../rehearse.ts'
+import type { Account } from '../requests.ts'
 import { cameThrough } from '../world.ts'
 import { StandInKey } from '../stand-in-key.ts'
 import { ADDRESS, IMAGE, PAVE, SEED, begin, cell, played, withKeys } from './begin.ts'
 import { BUILD, ci, type FakeGitHub } from './fake-github.ts'
-import { files, teamText, workFiles } from './people.ts'
+import { account, files, teamText, workFiles } from './people.ts'
 
 describe('Every yes is given on our own page with the second factor', () => {
   test('a rehearsal from the pull request to the check', async t => {
@@ -241,6 +242,26 @@ describe('The writer is the person behind the commits', () => {
     await s.approval.round()
     for (const { head } of [fork, strange]) assert.match(s.github.check('product-api-refunds', head).output.title, /^Somebody from outside wrote it/)
   })
+  test('GitHub calls one of us by another name now, and somebody else took the old one: the number says who it is', async t => {
+    const s = await begin(t, played()), old = s.change({ login: 'an-owner', id: 4711 }, 'old-name'), nobody = s.change({ login: 'an-owner' }, 'no-number'), { number, head } = s.change({ ...account('an-owner'), login: 'a-new-name' }, 'new-name')
+    await s.approval.round()
+    for (const one of [old, nobody]) assert.match(s.github.check('product-api-refunds', one.head).output.title, /^Somebody from outside wrote it/)
+    assert.match(s.github.check('product-api-refunds', head).output.title, /^Leila wrote it\./)
+    await assert.rejects((await s.visitor('leila-haddad')).yes(`product-api-refunds/${number}`, s.key('leila-haddad')), /No\. You wrote it/)
+  })
+  test('version lines are the work of a robot only when Dependabot itself sent them', async t => {
+    const s = await begin(t, played()), lines = (version: string) => ({ 'package.json': `{"undici": "${version}"}\n` })
+    s.github.push('product-api-refunds', 'main', PAVE, lines('7.18.2'))
+    const real = s.change('dependabot[bot]', 'bump', lines('7.18.3')), other = s.change({ login: 'dependabot[bot]', id: 4711 }, 'bump-too', lines('7.18.4')), says = (head: string): string => s.github.check('product-api-refunds', head).output.title
+    await s.approval.round()
+    assert.match(says(real.head), /^Dependabot wrote it/)
+    assert.match(says(other.head), /^Somebody from outside wrote it/)
+  })
+  test('one number beside two names counts for both, so neither of them reads for the other', async t => {
+    const s = await begin(t, played({ 'accounts.yaml': 'an-owner: 11\nanother-owner: 11\n', 'teams/checkout.yaml': teamText('checkout', m => m.replace('leila-haddad: engineer', 'leila-haddad: {role: engineer, playedBy: an-owner}').replace('owen-price: engineer', 'owen-price: {role: engineer, playedBy: another-owner}')) })), { number } = s.change('an-owner'), { request } = (await s.approval.desk.one('product-api-refunds', number))!
+    assert.deepEqual([request.change.writers, request.change.strangers], [['an-owner', 'another-owner'], undefined])
+    for (const name of ['leila-haddad', 'owen-price']) await assert.rejects((await s.visitor(name)).yes(`product-api-refunds/${number}`, s.key(name)), /No\. You wrote it/)
+  })
   test('a green run of a copy outside says nothing about our own branch, also when both have the same name and the same commit', async t => {
     const s = await begin(t, played()), { head } = s.change('an-owner', 'one'), { runs } = s.github.repos.get('product-api-refunds')!
     Object.assign(runs.at(-1).head_repository, { id: 4711 })
@@ -258,7 +279,7 @@ describe('The writer is the person behind the commits', () => {
 })
 
 describe('These pass without a yes from anybody', () => {
-  const put = (s: any, environment: string, text = cell(environment), opener = PAVE, actor = opener) => {
+  const put = (s: any, environment: string, text = cell(environment), opener: string | Account = PAVE, actor = opener) => {
     const head = s.github.push('platform-deployments', `pave/${environment}`, actor, { [`apps/refunds/${environment}.yaml`]: text })
     s.github.green('platform-deployments', head, 'repository')
     s.github.pull('platform-deployments', `pave/${environment}`, opener, { body: `Leila put it there\n\nRun record: R-${environment.length}` })
@@ -269,6 +290,11 @@ describe('These pass without a yes from anybody', () => {
     await s.approval.round(true); await s.approval.round(true)
     for (const head of [one, two]) assert.deepEqual([s.github.check('platform-deployments', head).conclusion, s.github.check('platform-deployments', head).output.title], ['success', 'Pave asked for it. No yes is needed.'])
     assert.deepEqual(s.approval.keep.untold().map(l => JSON.parse(l.body).answer), ['yes', 'yes'])
+  })
+  test('development by Pave, whatever its App is called today', async t => {
+    const s = await begin(t, {}, { production: () => ({ own: async () => [] }) as any }), head = put(s, 'development', undefined, { ...account(PAVE), login: 'a-new-name[bot]' })
+    await s.approval.round(true)
+    assert.deepEqual([s.github.check('platform-deployments', head).conclusion, s.github.check('platform-deployments', head).output.title], ['success', 'Pave asked for it. No yes is needed.'])
   })
   test('without somebody who can look at the image, development waits too', async t => {
     const s = await begin(t), head = put(s, 'development')
@@ -282,6 +308,8 @@ describe('These pass without a yes from anybody', () => {
   })
   const BAD: [string, (s: any) => string, RegExp][] = [
     ['sent by a person', s => put(s, 'staging', cell('staging'), PAVE, 'an-owner'), /have to say yes together|can say yes/],
+    ['sent by somebody who has the name of Pave', s => put(s, 'staging', cell('staging'), PAVE, { login: PAVE, id: 4711 }), /have to say yes together|can say yes/],
+    ['opened by somebody who has the name of Pave', s => put(s, 'staging', cell('staging'), { login: PAVE, id: 4711 }, PAVE), /have to say yes together|can say yes/],
     ['a blocked image', s => { s.github.push('security-guardrails', 'main', 'x', { 'blocked.yaml': `- ${IMAGE}  # R-1\n` }); return put(s, 'staging') }, /Security has blocked this image/],
     ['another environment inside', s => put(s, 'staging', cell('production')), /The file says refunds in production/],
     ['an app that company-org does not know', s => put(s, 'staging', cell('staging', { app: 'fees' })), /The file says fees in staging/],
@@ -443,6 +471,11 @@ describe('Only what came through here counts', () => {
     s.approval.keep.setFact('first key', 'today')
     await s.approval.round()
     assert.equal(s.github.check('company-org', one.head).status, 'in_progress')
+  })
+  test('until then only what Pave opened there gets a check, and its number says whether it was Pave', async t => {
+    const s = await begin(t, played()), pave = s.change({ ...account(PAVE), login: 'a-new-name[bot]' }, 'one', { 'README.md': 'two\n' }, 'company-org'), other = s.change({ login: PAVE, id: 4711 }, 'two', { 'README.md': 'three\n' }, 'company-org')
+    await s.approval.round()
+    assert.deepEqual([pave, other].map(one => s.github.check('company-org', one.head)?.status), ['in_progress', undefined])
   })
   test('a commit that was let in here moves it on', async t => {
     const s = await begin(t, played())

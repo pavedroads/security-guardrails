@@ -7,7 +7,7 @@ import { nobodyLooks } from '../nobody-looks.ts'
 import { lastSign, Outside } from '../outside.ts'
 import { cell } from './begin.ts'
 import { FakeGitHub } from './fake-github.ts'
-import { OLDER, files, teamText, workFiles } from './people.ts'
+import { OLDER, account, files, teamText, workFiles } from './people.ts'
 
 const arrive = ['platform', 'nonprod', 'production'].map(cluster => ({ state: 'firing', labels: { alertname: 'FiguresArrive', alarm: 'figures-arrive', cluster }, annotations: { says: '' } }))
 const FAIL = { state: 'firing', activeAt: '2026-12-28T09:58:00.477107104Z', labels: { alertname: 'CallsFail', alarm: 'calls-fail', app: 'refunds', component: 'refunds-api', tier: 'critical', environment: 'production', cluster: 'production' }, annotations: { says: 'refunds-api: calls fail 20 times faster than its goal allows.' } }
@@ -291,10 +291,14 @@ describe('The check from outside', () => {
     s.forget()
     await s.minutes(1)
     assert.equal(s.issues('product-api-refunds').length, 1)
-    s.issues('product-api-refunds')[0].user.login = 'somebody'
+    s.issues('product-api-refunds')[0].user.login = 'a-new-name[bot]'
     s.forget()
     await s.minutes(1)
-    assert.equal(s.issues('product-api-refunds').length, 2)
+    assert.equal(s.issues('product-api-refunds').length, 1, 'our App with another name is still our App')
+    s.issues('product-api-refunds')[0].user = { ...account('pavedroads-pave-approval[bot]'), id: 4711 }
+    s.forget()
+    await s.minutes(1)
+    assert.equal(s.issues('product-api-refunds').length, 2, 'and somebody else with its name is not')
   })
   test('figures that stop, a monitoring that is silent, and a Pave that stands still', async t => {
     const s = await begin(t)
@@ -402,6 +406,7 @@ describe('The check from outside', () => {
     assert.equal(await ask('2026-12-28T10:30:00Z'), 'the last look was at 10:01 UTC on 28 December')
     assert.deepEqual(alarms(), [])
     assert.match(await ask('2026-12-28T10:32:00Z'), /^nobody has looked since 2026-12-28T10:01:00.000Z: security-guardrails\/2$/)
+    alarms()[0].user.login = 'a-new-name[bot]'
     assert.match(await ask('2026-12-28T10:47:00Z'), /still nobody looks, security-guardrails\/2 is open/)
     assert.equal(alarms().length, 1)
     assert.match(alarms()[0].body, /Since 10:01 UTC on 28 December\.\nWhat to do: https:\/\/pavedroads\.dev\/alarms\/nobody-looks\/\nOn call: Yuki Tanaka, then Mateo Ruiz \(both invented, the owner reads this\)\./)
@@ -410,9 +415,15 @@ describe('The check from outside', () => {
     await ask('2026-12-28T11:02:00Z')
     assert.deepEqual([alarms()[0].state, alarms()[0].said], ['closed', ['Somebody looks again, at 11:00 UTC on 28 December for the last time. It took 59 minutes.']])
   })
+  test('nobody looks, and a stranger has opened an issue like our alarm: ours comes all the same', async t => {
+    const s = await begin(t), github = new GitHub({ address: s.github.address, organisation: 'pavedroads', give: async () => ({ token: 'test', expires_at: '2099-01-01T00:00:00Z' }) }), said: string[] = []
+    for (const user of [{ login: 'github-actions[bot]', id: 4711 }, { login: 'pavedroads-pave-approval[bot]', id: 4711 }]) s.issues('security-guardrails').push({ number: s.issues('security-guardrails').length + 1, state: 'open', user, labels: [{ name: 'alarm' }], body: '<!-- pave-outside nobody looks -->' })
+    await nobodyLooks(github, { site: 'https://pavedroads.dev', approve: '', mine: '', store: '', clusters: [], timed: [], at: () => '' }, () => new Date('2026-12-28T10:32:00Z'), line => said.push(line))
+    assert.deepEqual(said, ['nobody has looked since ever: security-guardrails/3'])
+  })
   test('a sign that a stranger wrote is none', async t => {
     const s = await begin(t), github = new GitHub({ address: s.github.address, organisation: 'pavedroads', give: async () => ({ token: 'test', expires_at: '2099-01-01T00:00:00Z' }) })
-    s.issues('security-guardrails').push({ number: 1, state: 'open', user: { login: 'a-stranger' }, labels: [{ name: 'sign-of-life' }], body: '<!-- looked 2026-12-28T10:29:00.000Z -->' })
+    s.issues('security-guardrails').push(...[{ login: 'a-stranger', id: 4711 }, { login: 'pavedroads-pave-approval[bot]', id: 4711 }, { login: 'pavedroads-pave-approval[bot]' }, null].map((user, n) => ({ number: n + 1, state: 'open', user, labels: [{ name: 'sign-of-life' }], body: '<!-- looked 2026-12-28T10:29:00.000Z -->' })))
     assert.equal(await lastSign(github), undefined)
   })
 })

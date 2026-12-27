@@ -7,6 +7,7 @@
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
+import { isRobot } from '@pavedroads/specs/words'
 import { parse } from 'yaml'
 import { type Company, isInvented, onGitHub, readCompany } from './company.ts'
 import { ask, type OpenLook } from './counter.ts'
@@ -32,7 +33,7 @@ export type Timed = { repository: string, file: string, hours: number }
 export type Look = { site: string, approve: string, mine: string, store: string, clusters: string[], timed: Timed[], at: (name: string) => string }
 type Row = { key: string, repository: string, number: number, words: string, cluster: string | null, since: string, last: string, ended: string | null, back: number }
 
-const RIGHTS: Rights = { issues: 'write' }, US = 'pavedroads-pave-approval[bot]', LOOKS = 2, MINUTE = 60_000, SILENT = 5 * MINUTE, OVER = 5 * MINUTE, HOUR = 60 * MINUTE, DAY = 24 * HOUR
+const RIGHTS: Rights = { issues: 'write' }, LOOKS = 2, MINUTE = 60_000, SILENT = 5 * MINUTE, OVER = 5 * MINUTE, HOUR = 60 * MINUTE, DAY = 24 * HOUR
 /** The programs behind our pages, as the figures call them. So a page that does not open and its program without a copy are one trouble. */
 const PART = { portal: 'openriti-control-plane/backstage', signIn: 'sign-in/keycloak', pave: 'pave/pave-api' }
 const part = (cluster: string, name: string): string => `${cluster} ${name}`, component = (environment: string, name: string): string => `${environment} ${name}`
@@ -289,7 +290,7 @@ export class Outside {
   /** An open alarm of our own that this machine has forgotten. An issue of anybody else is none, whatever it says. */
   async #find(trouble: Trouble): Promise<number | undefined> {
     const all = await this.#o.github.all(trouble.repository, `issues?state=open&labels=${labelOf(trouble)}`, { rights: RIGHTS })
-    return all.find(i => i.user?.login === US && String(i.body).includes(mark(trouble)))?.number
+    return all.find(i => isRobot(i.user, 'pave-approval') && String(i.body).includes(mark(trouble)))?.number
   }
 
   #page(trouble: Trouble): string { return `${this.#o.look.site}/${trouble.word === 'look-inside' ? 'do/look-inside-production' : `alarms/${trouble.word}`}/` }
@@ -335,7 +336,7 @@ export const mark = (trouble: Trouble): string => `<!-- pave-outside ${trouble.s
 const SIGN = 'sign-of-life', signOf = (at: Date): string => `<!-- looked ${at.toISOString()} -->`
 /** The issue with the last sign, and its time. A stranger may write an issue here too, and it is none. */
 export async function lastSign(github: GitHub): Promise<{ number: number, at: string | undefined } | undefined> {
-  const issue = (await github.all('security-guardrails', `issues?state=all&labels=${SIGN}`, { rights: RIGHTS })).find(i => i.user?.login === US)
+  const issue = (await github.all('security-guardrails', `issues?state=all&labels=${SIGN}`, { rights: RIGHTS })).find(i => isRobot(i.user, 'pave-approval'))
   return issue && { number: issue.number, at: /<!-- looked (\S+) -->/.exec(String(issue.body))?.[1] }
 }
 

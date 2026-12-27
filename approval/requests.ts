@@ -1,10 +1,10 @@
 // One pull request, read by ourselves from GitHub. What it says about itself is a quotation; what counts is what GitHub knows about it.
 import { createHash } from 'node:crypto'
-import { buildHome, namesOf } from '@pavedroads/specs/words'
+import { buildHome, isRobot, namesOf } from '@pavedroads/specs/words'
 import { parse } from 'yaml'
 import { appChange, toOutside } from './app-file.ts'
 import { appThatEnds, pauseIn } from './cell-file.ts'
-import type { Company } from './company.ts'
+import { type Company, oursAt } from './company.ts'
 import type { GitHub } from './github.ts'
 import { ownerOf, wrote } from './judge.ts'
 import { partnerFile } from './partner-file.ts'
@@ -12,9 +12,10 @@ import { type Fact, type Sheet, makeSheet, plain, valuesOf } from './sheet.ts'
 import { type Change, type File, checkOf } from './table.ts'
 import type { Ask } from './asks.ts'
 
-export const PAVE = 'pavedroads-pave[bot]'
+/** An account as GitHub shows it. Whose it is follows from the number, and the name is only for the eye. */
+export type Account = { login: string, id?: number }
 export type Lists = { versions: Record<string, string[]>, blocked: string[], people: number, touches: number }
-export type Pull = { number: number, title: string, body: string | null, html_url: string, draft: boolean, user: { login: string, type: string }, labels: { name: string }[], head: { ref: string, sha: string, repo: { id: number, full_name: string } | null }, base: { ref: string, repo: { id: number } }, merged_at?: string | null, updated_at?: string }
+export type Pull = { number: number, title: string, body: string | null, html_url: string, draft: boolean, user: Account, labels: { name: string }[], head: { ref: string, sha: string, repo: { id: number, full_name: string } | null }, base: { ref: string, repo: { id: number } }, merged_at?: string | null, updated_at?: string }
 export type Cell = { app: string, environment: string, path: string, version: string, image: string, record: string, before?: any, now: any }
 export type Request = {
   id: string, repository: string, number: number, head: string, start: string, url: string, opener: string
@@ -60,18 +61,18 @@ export async function readRequest(around: Around, repository: string, pull: Pull
     }
   }
   const sent = await senders(github, repository, pull)
-  const byPave = pull.user.login === PAVE && pull.user.type === 'Bot' && sent.every(s => s === PAVE) && sent.length > 0
-  const robot = sent.length > 0 && sent.every(s => s === 'dependabot[bot]') && listed.every(onlyVersions) ? 'Dependabot' : undefined
+  const byPave = isRobot(pull.user, 'pave') && sent.length > 0 && sent.every(s => isRobot(s, 'pave'))
+  const robot = sent.length > 0 && sent.every(s => isRobot(s, 'dependabot')) && listed.every(onlyVersions) ? 'Dependabot' : undefined
   const record = byPave ? recordIn(pull.body) : undefined
   const asked = byPave ? ((record && around.asker?.(record)) || /^Asked by: ([a-z0-9-]+)$/m.exec(pull.body ?? '')?.[1])?.toLowerCase() : undefined
   // Pave writes in its first line which agent did it, and names nobody who asked. Only Pave's own requests are read this way.
   const agent = byPave && !asked && !record ? /^An agent wrote this: ([a-z][a-z0-9-]*)\. /.exec(pull.body ?? '')?.[1] : undefined
-  const people = sent.filter(s => company.accounts.has(s.toLowerCase())).map(s => s.toLowerCase())
+  const { people, strangers } = whoIn(company, sent)
   const change: Change = {
     repository, files, problems, byPave, ...(agent ? { agent } : {}),
     writers: byPave ? (asked ? [asked] : []) : robot ? [] : people,
     ...(robot ? { robot } : {}), ...(byPave && !asked ? { unasked: true } : {}),
-    ...(!byPave && !robot && (people.length < sent.length || !sent.length) ? { strangers: true } : {}),
+    ...(!byPave && !robot && strangers ? { strangers } : {}),
     // Some seconds after a push GitHub shows it and does not say yet whose it is. Nobody is blamed for that, and nobody is asked. After two minutes it counts as somebody from outside.
     ...(!sent.length && own(pull) && Date.now() - Date.parse(pull.updated_at ?? '') < 120_000 ? { unknown: true } : {}),
   }
@@ -121,25 +122,31 @@ export async function readCommit(around: Around, repository: string, commit: str
   }
   const pull = ((await github.get(repository, `commits/${commit}/pulls`)).json as any[]).find(p => p.merge_commit_sha === commit && p.merged_at)
   const sent = pull ? await senders(github, repository, pull) : await pusher(github, repository, commit)
-  const people = sent.filter(s => company.accounts.has(s.toLowerCase())).map(s => s.toLowerCase())
-  const change: Change = { repository, files, problems, writers: people, ...(people.length < sent.length || !sent.length ? { strangers: true } : {}) }
+  const { people, strangers } = whoIn(company, sent)
+  const change: Change = { repository, files, problems, writers: people, ...(strangers ? { strangers } : {}) }
   const request = { id: `${repository}/${commit}`, repository, number: 0, head: commit, start: parent ?? '', url: String(json.html_url), opener: '', theirs: { title: plain(String(json.commit?.message ?? '').split('\n')[0], 200), text: '' }, change, afterwards: true as const }
   const [sheet, ...former] = namesOf(repository).map(called => { const { facts, changes } = describe(request, undefined, listed, company, called); return makeSheet(`Read a change that is already in ${called}`, facts, changes) }) as [Sheet, ...Sheet[]]
   return { ...request, sheet, former }
 }
 
 /** Who sent this commit straight to main? The first push that brought it. */
-async function pusher(github: GitHub, repository: string, commit: string): Promise<string[]> {
+async function pusher(github: GitHub, repository: string, commit: string): Promise<Account[]> {
   const pushes = (await github.all(repository, 'activity?ref=refs/heads/main', { most: 500 })).reverse()
   for (const { before, after, actor } of pushes) {
     if (after !== commit && (/^0+$/.test(before) || !((await github.get(repository, `compare/${before}...${after}`, { missing: true })).json?.commits ?? []).some((c: any) => c.sha === commit))) continue
-    return [String(actor?.login ?? 'somebody who is gone')]
+    return [actor ?? GONE]
   }
   return []
 }
 
+const GONE: Account = { login: 'somebody who is gone' }
+/** Our people among these accounts, by the names in our list. `strangers`: somebody else is among them too, or nobody knows who it was. */
+function whoIn(company: Company, sent: Account[]): { people: string[], strangers: boolean } {
+  const each = sent.map(({ id }) => oursAt(company, id))
+  return { people: [...new Set(each.flat())], strangers: !each.length || each.some(names => !names.length) }
+}
 /** Whoever sent the commits of this branch to GitHub. The names inside the commits say nothing: anybody can write any name there. Empty: nobody can tell. */
-export async function senders(github: GitHub, repository: string, pull: Pull): Promise<string[]> {
+export async function senders(github: GitHub, repository: string, pull: Pull): Promise<Account[]> {
   if (!own(pull)) return []                                                             // from a copy outside
   const all = await github.all(repository, `activity?ref=${encodeURIComponent(`refs/heads/${pull.head.ref}`)}`)
   // Newest first. A branch of the same name may have lived and gone before.
@@ -147,7 +154,7 @@ export async function senders(github: GitHub, repository: string, pull: Pull): P
   const gone = all.findIndex(a => a.activity_type === 'branch_deletion'), now = gone < 0 ? all : all.slice(0, gone)
   if (now[0]?.after !== pull.head.sha) return []                                        // GitHub does not know yet, or no longer
   if (now.at(-1)?.activity_type !== 'branch_creation') return []                        // the beginning is missing
-  return [...new Set(now.map(a => String(a.actor?.login ?? 'somebody who is gone')))]
+  return [...new Map(now.map(({ actor }): [unknown, Account] => [actor?.id, actor ?? GONE])).values()]
 }
 
 /** A robot's line may change a version, a digest or a check sum, and nothing beside it. */

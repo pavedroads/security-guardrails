@@ -4,7 +4,8 @@ import { describe, test } from 'node:test'
 import type { Pave } from '../calls.ts'
 import { makeSheet, sheetOf } from '../sheet.ts'
 import { PAVE, begin, cell, played, withKeys } from './begin.ts'
-import { OLDER, workFiles } from './people.ts'
+import type { Account } from '../requests.ts'
+import { OLDER, account, workFiles } from './people.ts'
 
 type S = Awaited<ReturnType<typeof begin>>
 /** The page as a person reads it: its words without the tags, and where its links lead. */
@@ -63,6 +64,14 @@ describe('A request that is over', () => {
     assert.deepEqual([paves!.says, paves!.links], ['This is over It is merged, and this page remembers nothing about it. Read every line on GitHub Its run record, R-8', ['https://github.com/pavedroads/company-org/pull/1/files', `${RECORDS}/R-8`]])
     s.github.push('product-api-refunds', 'three', 'an-owner', { 'a.md': 'x\n' }); s.github.pull('product-api-refunds', 'three', 'an-owner', { base: { ref: 'two' } })          // open, and not for main
     for (const path of ['product-api-refunds/3', 'product-api-refunds/999', 'loyalty/1', 'nothing']) { const { status, says, links } = await open(s, 'sofia-marques', path); assert.deepEqual([status, says, links], [404, 'Nothing here No open request has this name. It may be merged or closed already.', []], path) }
+  })
+  test('a run record stands there only when Pave opened it, whatever its App is called today', async t => {
+    const s = await begin(t, played()), last = async (opener: Account, n: number): Promise<string | undefined> => {
+      s.github.push('company-org', `pave/R-${n}`, opener, { 'README.md': `${n}\n` }); s.github.merge('company-org', s.github.pull('company-org', `pave/R-${n}`, opener, { body: `Run record: R-${n}` }))
+      return (await open(s, 'sofia-marques', `company-org/${n}`)).links.at(-1)
+    }
+    assert.equal(await last({ ...account(PAVE), login: 'a-new-name[bot]' }, 1), `${RECORDS}/R-1`)
+    assert.equal(await last({ login: PAVE, id: 4711 }, 2), 'https://github.com/pavedroads/company-org/pull/2/files')
   })
   test('it was asked twice, because it had changed: each yes stands beside the text that it was given to', async t => {
     const s = await agreed(t), next = s.github.push('product-api-refunds', 'a-branch', 'an-owner', { 'src/server.ts': 'and one more\n' }); s.github.green('product-api-refunds', next, 'app')

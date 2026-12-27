@@ -57,11 +57,16 @@ A pull request into `main` SHALL pass only when everybody who wrote in it has so
 - **THEN** `approval` still waits, and names the red check
 
 ### Requirement: The writer is the person behind the commits
-The writer SHALL be the person whose account sent the commits to GitHub, never the name written in them. What an agent or Pave wrote SHALL count as written by the person who asked for it. Two of us SHALL read what a stranger wrote, and what an agent wrote without being asked. An agent SHALL never be one of the two. A sender that `pave-approval` can't find out SHALL count as a stranger.
+The writer SHALL be the person whose account sent the commits to GitHub, never the name written in them. `pave-approval` SHALL know every account by its number at GitHub, never by its login. What an agent or Pave wrote SHALL count as written by the person who asked for it. Two of us SHALL read what a stranger wrote, and what an agent wrote without being asked. An agent SHALL never be one of the two. A sender without a known number SHALL count as a stranger.
 
 #### Scenario: Another name in the commit
 - **WHEN** Leila sends commits that carry Owen's name, and says yes to them
 - **THEN** they hear "No. You wrote it. Sofia, Yuki or Owen can read it."
+
+#### Scenario: An old name goes to somebody else
+- **GIVEN** Leila changed the name of their account at GitHub, and a stranger took the old one
+- **WHEN** each of them sends commits
+- **THEN** those of the new name count as Leila's, and two of us have to read those of the old name
 
 ### Requirement: The buddy team steps in when nobody is there
 When nobody of the team can give a yes, because they are gone or `away` in the team file, `pave-approval` SHALL ask the buddy team that this team named, for every kind of yes. While an approver of the team is there, the buddy team SHALL not put its apps live. The buddy team of Security is Platform. Platform also SHALL stand in for a buddy team that does not exist yet.

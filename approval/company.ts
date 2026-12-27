@@ -10,6 +10,7 @@ export type App = { app: string, repository: string, team: string }
 export type Company = {
   teams: Map<string, Team>
   accounts: Map<string, string>            // a real account, and the person behind it
+  numbers: Map<string, number>             // GitHub's number of each real account. GitHub may call it something else by now
   owners: string[]                         // the people behind the owners in strong-accounts.yaml
   repositories: Map<string, string>        // a repository, and its team
   apps: Map<string, App>                   // each app by its own name. Nothing else here says which repository belongs to which app
@@ -84,7 +85,7 @@ export function readTeam(text: string | undefined, today = new Date().toISOStrin
 
 export function readCompany(files: Map<string, string>, now = new Date()): Company {
   const today = now.toISOString().slice(0, 10)
-  const accounts = new Map(lines(files.get('accounts.yaml')).map(([name, line]) => [name, small(line?.person ?? name)]))
+  const real = lines(files.get('accounts.yaml')), accounts = new Map(real.map(([name, line]) => [name, small(line?.person ?? name)]))
   const teams = new Map<string, Team>()
   for (const [path, text] of files) {
     if (!/^teams\/[a-z0-9-]+\.yaml$/.test(path)) continue
@@ -97,6 +98,7 @@ export function readCompany(files: Map<string, string>, now = new Date()): Compa
   const owners = Object.values<any>(new Map(lines(files.get('strong-accounts.yaml'))).get('github') ?? {}).map(small).filter(name => accounts.has(name)).map(name => accounts.get(name)!)
   return {
     accounts, teams, owners: [...new Set(owners)],
+    numbers: new Map(real.map(([name, line]) => [name, Number(line?.number ?? line)])),
     // Who owns these two can't depend on a file that somebody wants to change.
     repositories: new Map([...repositories.map(({ name, team }) => [name, team] as const), ['company-org', 'security'], ['security-guardrails', 'security']]),
     apps: new Map(repositories.flatMap(({ name, team }) => { const app = appOf(name); return app ? [[app, { app, repository: name, team }] as const] : [] })),
@@ -116,6 +118,10 @@ export const asWeCallThem = ({ apps }: Apps, there: string[]): string[] => there
   if (a) return namesOf(a.repository).find(one => there.includes(one)) === name ? [a.repository] : []
   return app && there.some(other => other !== name && appOf(other) === app) ? [] : [name]
 })
+
+/** Which accounts in our list is this one of GitHub? Its number says it. The name can go to somebody else, and then GitHub shows a stranger under the name of one of us.
+ *  When one number stands beside two names, it is both, so neither of them reads for the other. */
+export const oursAt = (c: Company, id: number | undefined): string[] => typeof id === 'number' ? [...c.accounts.keys()].filter(name => c.numbers.get(name) === id) : []
 
 export const personOf = (c: Company, account: string): string => c.accounts.get(account) ?? account
 

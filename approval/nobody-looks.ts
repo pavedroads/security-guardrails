@@ -1,15 +1,16 @@
 // Runs on GitHub four times an hour (.github/workflows/nobody-looks.yml), because whatever stands on our machines stops together with them.
 // Is the last look from outside older than half an hour? Then nobody would notice anything, and this opens an alarm. It closes it when somebody looks again.
+import { isRobot } from '@pavedroads/specs/words'
 import { GitHub } from './github.ts'
 import { lastSign, mark, Outside, type Look, type Trouble } from './outside.ts'
 import { clock } from './page.ts'
 
-const MINUTE = 60_000, OLD = 30 * MINUTE, OURS = ['github-actions[bot]', 'pavedroads-pave-approval[bot]']
+const MINUTE = 60_000, OLD = 30 * MINUTE
 
 export async function nobodyLooks(github: GitHub, look: Look, now: () => Date = () => new Date(), log: (line: string) => void = console.log): Promise<void> {
   const outside = new Outside(':memory:', { github, look, now }), last = (await lastSign(github))?.at, at = now().toISOString()
   const trouble: Trouble = { key: 'nobody looks', word: 'nobody-looks', says: 'Nobody looks from outside: the approval machine, or its look, stands still. Until it runs, no other alarm opens.', since: last ?? at, repository: 'security-guardrails', tier: 'critical' }
-  const issue = (await github.all('security-guardrails', 'issues?state=open&labels=alarm')).find(i => OURS.includes(i.user?.login) && String(i.body).includes(mark(trouble)))
+  const issue = (await github.all('security-guardrails', 'issues?state=open&labels=alarm')).find(i => isRobot(i.user, 'github-actions', 'pave-approval') && String(i.body).includes(mark(trouble)))
   const silent = !last || Date.parse(at) - Date.parse(last) > OLD
   if (silent && !issue) {
     const { title, body, assignees } = outside.text(trouble, await outside.company())

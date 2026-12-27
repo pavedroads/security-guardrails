@@ -27,7 +27,7 @@ function* teams(name: string, sizes: number[]): Generator<Member[]> {
   }
 }
 const company = (own: Member[], buddy: Member[], guards: string[] = []): Company => ({
-  accounts: new Map(), owners: [], rota: new Map(), repositories: new Map([['product-api-refunds', 'own'], ['security-guardrails', 'security']]), apps: new Map([['refunds', { app: 'refunds', repository: 'product-api-refunds', team: 'own' }]]),
+  accounts: new Map(), numbers: new Map(), owners: [], rota: new Map(), repositories: new Map([['product-api-refunds', 'own'], ['security-guardrails', 'security']]), apps: new Map([['refunds', { app: 'refunds', repository: 'product-api-refunds', team: 'own' }]]),
   teams: new Map([
     ['own', { name: 'own', buddy: 'buddy', invented: false, members: own }], ['buddy', { name: 'buddy', invented: false, members: buddy }],
     ['security', { name: 'security', buddy: 'platform', invented: false, members: ['s1', 's2'].map(name => ({ name, role: 'security', away: !guards.includes(name) })) }],
