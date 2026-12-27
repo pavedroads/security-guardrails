@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 import { appThatEnds } from '../cell-file.ts'
-import { appNamed, readable, readCompany } from '../company.ts'
+import { appNamed, oursAt, readable, readCompany } from '../company.ts'
 import { type Facts, type Yes, approvers, isRehearsal, judge, mayNot } from '../judge.ts'
 import { type Change, forPackage, PLAIN, TOOLS } from '../table.ts'
 import { REPOSITORIES, atWork, code, company, everybody, files, teamText } from './people.ts'
@@ -32,6 +32,12 @@ describe('Somebody else reads the last version of every change', () => {
 })
 
 describe('The writer is the person behind the commits', () => {
+  test('the number of an account says whose it is: the second one of somebody too, and nobody who is out', () => {
+    const c = company()
+    assert.deepEqual([oursAt(c, 11), oursAt(c, 13), oursAt(c, 4711), oursAt(c, undefined)], [['an-owner'], ['owners-second'], [], []])
+    c.accounts.delete('an-owner')                        // as hurry.ts does it with whoever is out
+    assert.deepEqual(oursAt(c, 11), [])
+  })
   test('Another name in the commit', () => assert.equal(mayNot(code(), atWork(), work(), yes('leila-haddad')[0]!), 'No. You wrote it. Sofia, Yuki, Owen, Marta, Ravi or Chloe can read it.'))
   test('two of us read what a stranger wrote', () => {
     const strange = code({ writers: [], strangers: true })

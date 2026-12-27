@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
 import { describe, test } from 'node:test'
+import { robots } from '@pavedroads/specs/words'
 import type { OpenLook } from '../counter.ts'
 import { GitHub } from '../github.ts'
 import { nobodyLooks } from '../nobody-looks.ts'
@@ -97,6 +98,15 @@ describe('The check from outside', () => {
     s.it.alerts.push(FAIL)
     await s.minutes(3)
     assert.deepEqual(s.issues('product-api-refunds').map(i => [i.title, i.assignees]), [['Alarm: refunds-api: calls fail 20 times faster than its goal allows', []]])
+    assert.match(s.issues('product-api-refunds')[0].body, /On call: an-owner\./, 'an at sign would call whoever has that name now')
+  })
+  test('two are on call, and GitHub knows only the second one under that name: the second one gets the issue', async t => {
+    const s = await begin(t, { 'rota.yaml': '2026-12-28: {first: an-owner, second: another-owner}\n' })
+    s.github.unknown.add('an-owner')
+    s.it.alerts.push(FAIL)
+    await s.minutes(1)
+    assert.deepEqual(s.issues('product-api-refunds')[0].assignees, ['another-owner'])
+    assert.match(s.issues('product-api-refunds')[0].body, /On call: an-owner, then @another-owner\./)
   })
   test('the issue says since when, and what went out last. A pause is no release', async t => {
     const change = (s: Awaited<ReturnType<typeof begin>>, title: string, time: string) => s.github.push('platform-deployments', 'main', 'pave', { 'apps/refunds/production.yaml': `${cell('production', { app: 'refunds' })}# ${title}\n` }, new Date(`2026-12-28T${time}:00Z`), `${title} (#98)\n\nRun record: R-1200`)
@@ -413,7 +423,7 @@ describe('The check from outside', () => {
     assert.equal(await ask('2026-12-28T10:30:00Z'), 'the last look was at 10:01 UTC on 28 December')
     assert.deepEqual(alarms(), [])
     assert.match(await ask('2026-12-28T10:32:00Z'), /^nobody has looked since 2026-12-28T10:01:00.000Z: security-guardrails\/2$/)
-    alarms()[0].user.login = 'a-new-name[bot]'
+    alarms()[0].user = { login: 'a-new-name[bot]', id: robots['github-actions'] }      // at GitHub its own robot opens this one
     assert.match(await ask('2026-12-28T10:47:00Z'), /still nobody looks, security-guardrails\/2 is open/)
     assert.equal(alarms().length, 1)
     assert.match(alarms()[0].body, /Since 10:01 UTC on 28 December\.\nWhat to do: https:\/\/pavedroads\.dev\/alarms\/nobody-looks\/\nOn call: Yuki Tanaka, then Mateo Ruiz \(both invented, the owner reads this\)\./)
@@ -427,6 +437,12 @@ describe('The check from outside', () => {
     for (const user of [{ login: 'github-actions[bot]', id: 4711 }, { login: 'pavedroads-pave-approval[bot]', id: 4711 }]) s.issues('security-guardrails').push({ number: s.issues('security-guardrails').length + 1, state: 'open', user, labels: [{ name: 'alarm' }], body: '<!-- pave-outside nobody looks -->' })
     await nobodyLooks(github, { site: 'https://pavedroads.dev', approve: '', mine: '', store: '', clusters: [], timed: [], at: () => '' }, () => new Date('2026-12-28T10:32:00Z'), line => said.push(line))
     assert.deepEqual(said, ['nobody has looked since ever: security-guardrails/3'])
+  })
+  test('nobody looks, and whoever is on call has another name on GitHub now: the alarm opens all the same', async t => {
+    const s = await begin(t, { 'rota.yaml': '2026-12-28: {first: an-owner}\n' }), github = new GitHub({ address: s.github.address, organisation: 'pavedroads', give: async () => ({ token: 'test', expires_at: '2099-01-01T00:00:00Z' }) })
+    s.github.unknown.add('an-owner')
+    await nobodyLooks(github, { site: 'https://pavedroads.dev', approve: '', mine: '', store: '', clusters: [], timed: [], at: () => '' }, () => new Date('2026-12-28T10:32:00Z'), () => {})
+    assert.deepEqual(s.issues('security-guardrails').map(i => [i.title.slice(0, 32), i.assignees]), [['Alarm: Nobody looks from outside', []]])
   })
   test('a sign that a stranger wrote is none', async t => {
     const s = await begin(t), github = new GitHub({ address: s.github.address, organisation: 'pavedroads', give: async () => ({ token: 'test', expires_at: '2099-01-01T00:00:00Z' }) })

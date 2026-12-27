@@ -24,7 +24,7 @@ function heading(hurry: Hurry, e: Event, world?: World): string {
   if (e.what !== 'out') return (e.ended ? OVER : IS)[e.what](e)
   const waits = (step: string): boolean => hurry.steps(e.n).some(s => s.step === step && !s.done)
   if (!e.ended) return waits('sign-in') ? `${who(e)} is out here, and their sign-in is still open` : IS.out(e)
-  if (hurry.isOut(e.about)) return `${who(e)} is out once more`
+  if (hurry.isOut(e.about, e.more.numbers?.[0])) return `${who(e)} is out once more`
   return waits('sign-in again') || (world && theirLine(hurry, e, world)?.done === false) ? `${who(e)} may come in again, and is not in yet` : OVER.out(e)
 }
 const STEP: Record<string, string> = { issue: 'Told', pave: 'Pave', 'sign-in': 'Sign-in', 'issue again': 'Told again', 'pave again': 'Pave again', 'sign-in again': 'Sign-in again' }
@@ -151,7 +151,7 @@ function inClusters(hurry: Hurry, e: Event, { listed }: World): { done: boolean,
 
 /** Letting a real person in takes their line in company-org too. It went when they were put out, and Pave asks for it again. */
 function theirLine(hurry: Hurry, e: Event, world: World): { done: boolean, says: string } | undefined {
-  if (e.what !== 'out' || !e.ended || e.standIn || hurry.isOut(e.about)) return undefined
+  if (e.what !== 'out' || !e.ended || e.standIn || hurry.isOut(e.about, e.more.numbers?.[0])) return undefined
   const record = hurry.recordOf(e.n, 'pave again')
   if (hurry.listed(e, world)) {
     // The sign-in reads company-org every half minute, and needs some seconds to open the account. "Told again" waits for the line too, so it says since when it stands there.

@@ -166,7 +166,7 @@ export class Approval {
       me = this.visitors.who(q.headers.cookie)?.toLowerCase()
       if (!me) { if (wantsPage) return go(`/sign-in?to=${encodeURIComponent(url.pathname)}`); throw new Stop(401, 'Sign in first.') }
       const { company } = await this.around.now()
-      if (this.hurry.isOut(me)) throw new Stop(403, 'Security has put you out. Call them: two people can let you in again.')
+      if (this.hurry.isOut(me, company.numbers.get(me))) throw new Stop(403, 'Security has put you out. Call them: two people can let you in again.')
       if (!known(company, me)) throw new Stop(403, 'You are signed in, but you stand in no team file and in no list of accounts. The lead of your team writes your line into company-org.')
       const moved = wantsPage && newAddress(company, url.pathname)
       if (moved) return go(moved)

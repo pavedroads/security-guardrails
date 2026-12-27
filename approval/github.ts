@@ -129,11 +129,16 @@ export class GitHub {
     return JSON.parse(text)
   }
 
-  /** Opens an issue for these accounts. GitHub refuses the whole issue when one of them can't get it: it has another name there by now, or it has not come in yet. Then the issue goes out without them, because an alarm counts more than whose it is. */
+  /** Opens an issue for these accounts. GitHub refuses the whole issue when one of them can't get it: it has another name there by now, or it has not come in yet. Then the issue goes out to the others, because an alarm counts more than whose it is.
+   *  Whoever can't get it loses the at sign in the text too: by now it would call a stranger who has that name. */
   async issue(repository: string, { assignees = [], ...issue }: { title: string, body: string, labels?: string[], assignees?: string[] }, rights: Rights): Promise<{ number: number }> {
-    try { return await this.send('POST', repository, 'issues', { ...issue, ...(assignees.length ? { assignees } : {}) }, rights) } catch (error) {
+    const open = (people: string[], body: string): Promise<{ number: number }> => this.send('POST', repository, 'issues', { ...issue, body, ...(people.length ? { assignees: people } : {}) }, rights)
+    try { return await open(assignees, issue.body) } catch (error) {
       if (!assignees.length || !(error instanceof Said) || error.status !== 422) throw error
-      return this.send('POST', repository, 'issues', issue, rights)
+      // GitHub does not say whom it means, so each one is asked for alone. It says nothing? Then the issue goes out to nobody, and not never.
+      const here = await Promise.all(assignees.map(name => this.get(repository, `assignees/${name}`, { rights, missing: true }).then(({ status }) => status === 204, () => undefined)))
+      const gone = assignees.filter((_, n) => here[n] === false)
+      return open(gone.length ? assignees.filter((_, n) => here[n]) : [], gone.reduce((text, name) => text.replaceAll(new RegExp(`@${name}(?![a-z0-9-])`, 'gi'), name), issue.body))
     }
   }
 

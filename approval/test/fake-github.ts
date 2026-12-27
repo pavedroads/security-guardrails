@@ -7,7 +7,7 @@ import { checkOf } from '../table.ts'
 import { account } from './people.ts'
 
 type Tree = Record<string, string>
-type Commit = { sha: string, tree: Tree, parent?: string, date: string, message?: string, pen?: Account }      // pen: who wrote it down, when a test wants another one
+type Commit = { sha: string, tree: Tree, parent?: string, date: string, message?: string, pen?: Account, unsigned?: true }      // pen: who wrote it down, when a test wants another one. unsigned: GitHub's signature is missing
 export type Repo = { id: number, commits: Map<string, Commit>, branches: Record<string, string>, activity: any[], pulls: any[], runs: any[], checks: any[], issues: any[], proofs: Record<string, any[]>, events: Record<number, any[]>, private?: boolean, born?: Record<string, string> }
 /** The version of the shared build that every test begins with. */
 export const BUILD = 'v1.3.0'
@@ -115,7 +115,7 @@ export class FakeGitHub {
     const find = (ref: string): Commit | undefined => repo.commits.get(repo.branches[ref] ?? ref)
     const line = (ref: string): Commit[] => { const out: Commit[] = []; for (let c = find(ref); c; c = c.parent ? repo.commits.get(c.parent) : undefined) out.push(c); return out }
     const by = (c: Commit): Account => repo.activity.find(x => x.after === c.sha)?.actor ?? account('')
-    const show = (c: Commit): any => ({ sha: c.sha, html_url: `https://github.com/pavedroads/${[...this.repos].find(([, r]) => r === repo)![0]}/commit/${c.sha}`, commit: { message: c.message ?? `Change ${c.sha.slice(0, 4)}`, committer: { date: c.date }, verification: { verified: true } }, author: by(c), committer: c.pen ?? (by(c).login.endsWith('[bot]') ? account('web-flow') : by(c)), parents: c.parent ? [{ sha: c.parent }] : [] })
+    const show = (c: Commit): any => ({ sha: c.sha, html_url: `https://github.com/pavedroads/${[...this.repos].find(([, r]) => r === repo)![0]}/commit/${c.sha}`, commit: { message: c.message ?? `Change ${c.sha.slice(0, 4)}`, committer: { date: c.date }, verification: { verified: !c.unsigned } }, author: by(c), committer: c.pen ?? (by(c).login.endsWith('[bot]') ? account('web-flow') : by(c)), parents: c.parent ? [{ sha: c.parent }] : [] })
     let m: RegExpExecArray | null
     if (rest === 'pulls') return send(200, page(repo.pulls.filter(p => (query.get('state') === 'all' || p.state === (query.get('state') ?? 'open')) && (!query.get('head') || query.get('head') === `${p.head.repo?.full_name.split('/')[0]}:${p.head.ref}`))))
     if ((m = /^pulls\/(\d+)$/.exec(rest))) return repo.pulls[Number(m[1]) - 1] ? send(200, repo.pulls[Number(m[1]) - 1]) : send(404, {})
@@ -145,6 +145,7 @@ export class FakeGitHub {
     }
     if (rest === 'check-runs' && q.method === 'POST') { const check = { id: repo.checks.length + 1, app: { id: 6385411 }, ...body }; repo.checks.push(check); return send(201, check) }
     if ((m = /^check-runs\/(\d+)$/.exec(rest)) && q.method === 'PATCH') return send(200, Object.assign(repo.checks[Number(m[1]) - 1], body))
+    if ((m = /^assignees\/(.+)$/.exec(rest))) return this.unknown.has(m[1]!) ? send(404, { message: 'Not Found' }) : a.writeHead(204).end()
     if (rest === 'issues' && q.method === 'POST' && body.assignees?.some((name: string) => this.unknown.has(name))) return send(422, { message: 'Validation Failed', errors: [{ value: body.assignees, resource: 'Issue', field: 'assignees', code: 'invalid' }] })
     if (rest === 'issues' && q.method === 'POST') { const issue = { number: repo.issues.length + 1, state: 'open', user: account('pavedroads-pave-approval[bot]'), performed_via_github_app: { id: 6385411 }, assignees: [], ...body, labels: (body.labels ?? []).map((name: string) => ({ name })) }; repo.issues.push(issue); return send(201, issue) }
     if (rest === 'issues') return send(200, page(repo.issues.filter(i => (query.get('state') === 'all' || i.state === (query.get('state') ?? 'open')) && (query.get('labels') ?? '').split(',').filter(Boolean).every(l => i.labels.some((x: any) => x.name === l)))))

@@ -54,7 +54,7 @@ async function release(t: any, change: { image?: string, staging?: number, ready
 }
 
 /** An app that `pave app create` made a moment ago: GitHub's own first commit, then the starter code from Pave. Nothing of it runs in production yet. */
-async function created(t: any, change: { first?: string | Account, pen?: Account, second?: string | Account, later?: string } = {}) {
+async function created(t: any, change: { first?: string | Account, pen?: Account, unsigned?: true, second?: string | Account, later?: string } = {}) {
   const store = await fakeRegistry(true), app = 'fees', home = 'product-api-fees', repo = `pavedroads/${app}`
   t.after(() => store.close())
   const s = await begin(t, played({ 'repositories.yaml': 'product-api-refunds: checkout\nproduct-api-fees: checkout\nplatform-deployments: platform\n' }), { production: (github, a) => production({ github, numbers: of => a.desk.numbers(of), keep: a.keep, address: ADDRESS, store: store.registry, key, check, organisation: 'pavedroads', app: 6385411, now: () => NOW }) })
@@ -63,6 +63,7 @@ async function created(t: any, change: { first?: string | Account, pen?: Account
   const { first = 'pavedroads-org-admin[bot]' } = change
   r.activity.find(a => a.after === r.branches.main).actor = typeof first === 'string' ? account(first) : first
   if (change.pen) r.commits.get(r.branches.main!)!.pen = change.pen
+  if (change.unsigned) r.commits.get(r.branches.main!)!.unsigned = true
   let commit = s.github.push(home, 'main', change.second ?? PAVE, { 'app.yaml': 'name: fees\n', 'src/server.ts': 'one\n' })
   if (change.later) commit = s.github.push(home, 'main', change.later, { 'src/server.ts': 'two\n' })
   const image = store.image(repo, { layers: ['one'] }), text = (environment: string, record: string): string => cell(environment, { app, version: 'v1.0.0', image: `"${image}"`, record })
@@ -88,6 +89,7 @@ describe('The first version of an app', () => {
     ['a repository that no App of ours made', { first: 'an-owner' }], ['one that Dependabot began', { first: 'dependabot[bot]' }],
     ['one that somebody made who has the name of our App now', { first: { login: 'pavedroads-org-admin[bot]', id: 4711 } }], ['first files from somebody with the name of Pave', { second: { login: 'pavedroads-pave[bot]', id: 4711 } }],
     ['a first commit that GitHub did not write down itself', { pen: { login: 'web-flow', id: 4711 } }],
+    ['a first commit with the addresses of our App and of GitHub in it, and without GitHub\'s signature', { unsigned: true }],
   ]
   for (const [what, change] of BAD) test(`waits for a reader: ${what}`, async t => {
     const r = await created(t, change)
