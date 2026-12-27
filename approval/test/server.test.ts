@@ -249,6 +249,14 @@ describe('The writer is the person behind the commits', () => {
     assert.match(s.github.check('product-api-refunds', head).output.title, /^Leila wrote it\./)
     await assert.rejects((await s.visitor('leila-haddad')).yes(`product-api-refunds/${number}`, s.key('leila-haddad')), /No\. You wrote it/)
   })
+  test('somebody else sent something to the branch of one of us, or an account that is gone: then nobody here knows all who wrote it', async t => {
+    const s = await begin(t, played()), mixed = s.change('an-owner', 'mixed'), gone = s.change('an-owner', 'gone'), { activity } = s.github.repos.get('product-api-refunds')!
+    const head = s.github.push('product-api-refunds', 'mixed', { login: 'an-owner', id: 4711 }, { 'src/server.ts': 'worse\n' })
+    s.github.green('product-api-refunds', head, 'app')
+    activity.find(a => a.after === gone.head).actor = null
+    const change = async (number: number) => { const { request } = (await s.approval.desk.one('product-api-refunds', number))!; return [request.change.writers, request.change.strangers] }
+    assert.deepEqual([await change(mixed.number), await change(gone.number)], [[['an-owner'], true], [[], true]])
+  })
   test('version lines are the work of a robot only when Dependabot itself sent them', async t => {
     const s = await begin(t, played()), lines = (version: string) => ({ 'package.json': `{"undici": "${version}"}\n` })
     s.github.push('product-api-refunds', 'main', PAVE, lines('7.18.2'))

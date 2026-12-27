@@ -208,6 +208,29 @@ describe('Going back and stopping wait for nobody', () => {
     assert.match(alarm.body, /@another-owner/)
     assert.deepEqual(s.papers('people'), ['out', 'in'])
   })
+  test('an issue of somebody else with our mark in it is not ours: whoever has to look is called all the same', async t => {
+    const s = await hour(t, TWO)
+    await owners(s)
+    const v = await s.visitor('an-owner')
+    await s.approval.around.now(); s.github.down = true
+    await v.ask('POST', '/not-me/key', {})
+    const { n, at } = s.approval.hurry.all()[0]!
+    s.issues('security-guardrails').push({ number: 99, state: 'open', title: 'A question', user: { login: 'pavedroads-pave-approval[bot]', id: 4711 }, assignees: [], labels: [{ name: 'alarm' }], body: `<!-- in a hurry ${n} ${at} -->` })
+    s.github.down = false
+    await s.later()
+    assert.deepEqual(s.issues('security-guardrails').filter(i => i.labels.some((l: any) => l.name === 'alarm')).map(i => i.title), ['A question', 'Alarm: something for Security'])
+  })
+  test('one of the people who are called has another name on GitHub now: the others get the issue all the same', async t => {
+    const s = await hour(t, TWO)
+    await owners(s)
+    s.github.unknown.add('another-owner')
+    await (await s.visitor('an-owner')).ask('POST', '/not-me/key', {})
+    await s.approval.round()
+    const alarm = s.issues('security-guardrails').find(i => i.labels.some((l: any) => l.name === 'alarm'))
+    assert.deepEqual([...alarm.assignees].sort(), ['an-owner', 'owners-second'])
+    assert.match(alarm.body, /@an-owner/)
+    assert.doesNotMatch(alarm.body, /@another-owner/)
+  })
   test('only your own yes can be the one that was not yours', async t => {
     const s = await hour(t), sofia = await s.person('sofia-marques'), live = s.release()
     await s.approval.round(); await sofia.yes(live.id)
@@ -504,6 +527,31 @@ describe('The page says how far the sign-in is, and never more than is true', ()
     s.approval.keep.db.prepare("UPDATE hurry_steps SET done = ? WHERE step = 'issue again'").run(new Date(Date.now() - 41_000).toISOString())
     assert.match(plain(await one.page(to!)), /^ ?a-reader is in again .*Done Sign-in again: open, with their line in company-org .*Done Their line: it stands in company-org again (?!The sign-in)/)
     assert.equal(issue.state, 'closed')
+  })
+})
+
+describe('Whoever is out is out by the number of their account', () => {
+  const org = (name: string) => ({ 'accounts.yaml': `an-owner: 11\nanother-owner: 12\n${name}: 14\n`, 'teams/checkout.yaml': teamText('checkout', m => m.replace('leila-haddad: engineer', `leila-haddad: {role: engineer, playedBy: ${name}}`)) })
+  test('another name on GitHub lets nobody in again. Two people do, and then it is the new name that comes in', async t => {
+    const s = await hour(t, { ...TWO, ...org('a-reader') })
+    await owners(s)
+    s.it.went = () => ({ state: 'done', at: '2026-12-25T05:41:07.000Z' })
+    const one = await s.person('an-owner'), two = await s.person('another-owner'), { to } = await one.touch('/hurry/out/a-reader')
+    await s.approval.round()
+    // Somebody of Security takes the new name into our lists, and does not think of the order.
+    const line = pull(s, 'company-org', org('a-new-name'), 'R-1500')
+    await s.approval.round(); await one.yes(line.id); await s.approval.round()
+    s.github.merge('company-org', Number(line.id.split('/')[1])); s.approval.around.forget()
+    const { company } = await s.approval.around.now(), leila = company.teams.get('checkout')!.members.find(m => m.name === 'leila-haddad')!
+    assert.deepEqual([company.numbers.get('a-new-name'), company.accounts.has('a-new-name'), leila.playedBy], [14, false, undefined])
+    const door = await (await s.visitor('a-new-name')).ask('GET', '/')
+    assert.equal(door.status, 403)
+    assert.match(door.text, /Security has put you out/)
+    await one.touch(to!); await two.touch(to!)
+    s.approval.around.forget(); await s.later(); await s.later()
+    assert.deepEqual(s.heard.filter(h => h.to === 'people').map(h => `${h.order} ${h.name}`), ['out a-reader', 'in a-reader', 'in a-new-name'], 'the sign-in may know them by both names')
+    assert.equal((await (await s.visitor('a-new-name')).ask('GET', '/')).status, 200)
+    assert.equal(s.issues('company-org')[0].state, 'closed', 'their line stands there, under the new name')
   })
 })
 

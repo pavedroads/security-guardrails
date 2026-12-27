@@ -291,6 +291,12 @@ One engineer or approver of the team, or whoever is on call, SHALL be able to st
 - **THEN** Pave opens the change that writes back what went, as it stood, and one person from Security reads it
 - **AND** the page says "in again" only when the line stands on `main` and the sign-in is open
 
+#### Scenario: Whoever is out takes another name on GitHub
+- **GIVEN** Security put somebody out, and nobody has let them in again
+- **WHEN** their account gets another name on GitHub, and that name comes into `accounts.yaml`
+- **THEN** they stay out, because the number of the account is the same
+- **AND** when two people let them in again, they come in under the new name
+
 #### Scenario: That was not me
 - **GIVEN** Pave told Sofia that they had just put `refunds` live
 - **WHEN** Sofia answers "that was not me"
