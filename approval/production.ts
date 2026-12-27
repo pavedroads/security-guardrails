@@ -16,7 +16,7 @@ import type { Cell, Request } from './requests.ts'
 import { plain } from './sheet.ts'
 import { PERMIT, pae } from './statement.ts'
 import { type VersionAsk, versionLooks } from './tool.ts'
-import { cameThrough, orgWaits, type World } from './world.ts'
+import { cameThrough, companyOrgWaits, type World } from './world.ts'
 
 export const MINUTES = 30, RESULTS = 'security-scanning-results'
 /** Did one of our Apps make this commit on GitHub, signed by GitHub? A name inside a commit alone says nothing: anybody can write any name there. */
@@ -84,7 +84,7 @@ export function production({ github, numbers, keep, address, store, key, check, 
       return [fine('Built', `from ${built.repository} at ${built.commit.slice(0, 7)} on main`)]
     } catch (error) {
       if (error instanceof NoProof) return [holds('Built', `${error.message.replace(/\.$/, '')}. ${way}`)]
-      if (error instanceof Said) return [holds('Built', `GitHub does not show the repository of ${app} right now, so we don't know where this image comes from. ${orgWaits(world) ?? 'We look again by ourselves'}`)]
+      if (error instanceof Said) return [holds('Built', `GitHub does not show the repository of ${app} right now, so we don't know where this image comes from. ${companyOrgWaits(world) ?? 'We look again by ourselves'}`)]
       return [holds('Built', error instanceof Missing && error.status === 404 ? `Our store has no such image of ${app} yet. The minutes after a build it is still on its way, and we look again by ourselves. If it never comes, it was not made from main of ${home}: merge the change there, and Pave brings the right image by itself` : 'We can\'t read our store right now, so we don\'t know where this image comes from. We look again by ourselves')]
     }
   }

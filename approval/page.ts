@@ -22,7 +22,7 @@ export function shell(title: string, body: string, me?: string, next?: string): 
 <script type="module" src="/page.js"></script>
 </head>
 <body>
-<header><a href="/">Paved Roads approvals</a>${me ? `<span>${safe(full(me))}</span><a href="/keys">My passkeys</a><a href="/hurry">In a hurry</a><form method="post" action="/sign-out"><button>Sign out</button></form>` : ''}</header>
+<header><a href="/">Paved Roads approval page</a>${me ? `<span>${safe(full(me))}</span><a href="/keys">My passkeys</a><a href="/hurry">In a hurry</a><form method="post" action="/sign-out"><button>Sign out</button></form>` : ''}</header>
 <main>
 ${body}
 </main>
@@ -98,7 +98,7 @@ function since({ request }: Seen, before: Earlier): string {
 export function homePage(me: string, mine: Seen[], others: Seen[], news: News[], looking = false): string {
   // Many of them are called "Read a change in platform-cli". What the pull request calls itself tells them apart, as a quotation.
   const row = (s: Seen): string => `<li><a href="/requests/${safe(s.request.id)}">${safe(s.request.sheet.heading)}</a>${!s.request.ask && s.request.theirs.title ? `<q>${safe(s.request.theirs.title)}</q>` : ''}<span>${safe(s.request.id)}. ${safe(s.title)}</span></li>`
-  return shell('Paved Roads approvals', `
+  return shell('Paved Roads approval page', `
 <h1>${mine.length ? `${mine.length === 1 ? 'One request waits' : `${mine.length} requests wait`} for you` : looking ? 'We are still looking' : 'Nothing waits for you'}</h1>
 ${looking ? '<p>We have just started. In two minutes everything that waits for you stands here.</p>' : ''}
 ${news.map(n => `<p class="state no">${safe(n.says)}${n.read ? ` <a href="${safe(n.read)}">Read it here</a>.` : ''}${n.page ? ` <a href="${safe(n.page)}">What to do now</a>` : ''}</p>`).join('')}

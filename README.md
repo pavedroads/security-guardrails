@@ -33,7 +33,7 @@ This repository belongs to Security. It is one of several that make up [Paved Ro
 
 The approval service runs on a machine of its own. It reads each open pull request from GitHub, works out who has to say yes, and sets the check `approval`. The link in the check leads to its page. There a person sees what will change, and answers with a passkey. The key signs exactly the lines on the page. "Approve" on GitHub counts as a comment. Whoever comes back later finds at the same address what a yes was given to, who gave it and when.
 
-An app keeps one name for good, such as `refunds`. Its repository is called `product-<type>-<app>`, such as `product-api-refunds`. `repositories.yaml` in `company-org` says which belongs to which. When a repository gets its new name, every yes counts on, and an address with the old name leads on.
+An app keeps one name for good, such as `refunds`. Its repository is called `product-<type>-<app>`, such as `product-api-refunds`. `repositories.yaml` in `company-org` says which belongs to which. When a repository gets a new name, every yes counts on, and an address with the old name leads on.
 
 | File in `approval/` | What it does |
 |---|---|

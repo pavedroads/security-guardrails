@@ -23,7 +23,7 @@ import { openBao } from './statement.ts'
 import { plain } from './sheet.ts'
 import { pageHeaders, Visitors } from './visitors.ts'
 import { list } from './words.ts'
-import { Around, orgWaits } from './world.ts'
+import { Around, companyOrgWaits } from './world.ts'
 
 export type Settings = {
   organisation: string, app: number, address: string, issuer: string, listen: string, api: string, site?: string, store: string, keyService: string
@@ -194,7 +194,7 @@ export class Approval {
       // GitHub gives no token for a name that it does not have. The repository got another one, and we read company-org some seconds before that. So the page asks again, and we read company-org again too.
       console.error(`${path}: ${error.message}`)
       this.around.again()
-      throw new NotHere('Not here yet', `GitHub does not know one of our repositories by its name right now. ${orgWaits(await this.around.now()) ?? MINUTE}.`, LATER)
+      throw new NotHere('Not here yet', `GitHub does not know one of our repositories by its name right now. ${companyOrgWaits(await this.around.now()) ?? MINUTE}.`, LATER)
     }
   }
   async #find(path: string): Promise<Seen> {
@@ -203,7 +203,7 @@ export class Approval {
     const seen = known?.request.ask ? await this.desk.ask(known.request.ask) : known ? await this.desk.one(known.request.repository, known.request.number) : two?.length === 40 ? await this.desk.afterwards(one, two) : two ? await this.desk.one(one, Number(two)) : undefined
     if (!seen && !two && RECORD.test(one)) return this.#byRecord(one)
     const none = 'No open request has this name. It may be merged or closed already.'
-    if (!seen && await this.desk.away(one)) { this.around.again(); throw new NotHere('Not here yet', `We can't find the repository ${one} right now. ${orgWaits(await this.around.now()) ?? MINUTE}.`, none) }
+    if (!seen && await this.desk.away(one)) { this.around.again(); throw new NotHere('Not here yet', `We can't find the repository ${one} right now. ${companyOrgWaits(await this.around.now()) ?? MINUTE}.`, none) }
     if (!seen) throw new NotHere('Nothing here', none)
     return seen
   }

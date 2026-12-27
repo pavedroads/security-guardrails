@@ -13,7 +13,7 @@ export class Around {
   readonly #o: Options
   #files = new Map<string, { files: Map<string, string>, broken: string[] }>()
   #had?: World
-  #org = new Map<string, string>()
+  #companyOrg = new Map<string, string>()
   #apps: Company['apps'] = new Map()
   constructor(options: Options) { this.#o = options; options.github.names = repository => onGitHub({ apps: this.#apps }, repository) }
 
@@ -31,20 +31,20 @@ export class Around {
 
   /** How many real people would count after these files are in? */
   realAfter(world: World, files: { path: string, before?: string, after?: string }[]): number {
-    const after = new Map(this.#org)
+    const after = new Map(this.#companyOrg)
     for (const f of files) if (f.after !== undefined) after.set(f.path, f.after); else after.delete(f.path)
     try { const next = readCompany(after, (this.#o.now ?? (() => new Date()))()); return realPeople(next, person => world.real.includes(person)).length } catch { return 0 }
   }
 
   async #look(): Promise<World> {
     const { github, keep, hasKey, now = () => new Date() } = this.#o, strangers: World['strangers'] = []
-    const org = await this.#believed('company-org', strangers), guard = await this.#believed('security-guardrails', strangers)
+    const companyOrg = await this.#believed('company-org', strangers), securityGuardrails = await this.#believed('security-guardrails', strangers)
     // What stands in platform-deployments runs, whoever put it there: the clusters follow it, and not us. So this only tells Security, and nothing here waits for the answer.
     await this.#believed('platform-deployments', strangers).catch(() => undefined)
-    const { files, broken } = await this.#read('company-org', org, path => /^([a-z-]+|teams\/[a-z0-9-]+)\.yaml$/.test(path))
-    const { files: lists, broken: more } = await this.#read('security-guardrails', guard, path => /^(build-versions|blocked|rules\/sec-03)\.yaml$/.test(path))
+    const { files, broken } = await this.#read('company-org', companyOrg, path => /^([a-z-]+|teams\/[a-z0-9-]+)\.yaml$/.test(path))
+    const { files: lists, broken: more } = await this.#read('security-guardrails', securityGuardrails, path => /^(build-versions|blocked|rules\/sec-03)\.yaml$/.test(path))
     const company = readCompany(files, now())
-    this.#org = files; this.#apps = company.apps
+    this.#companyOrg = files; this.#apps = company.apps
     const keyed = (person: string): boolean => [...company.accounts].some(([account, who]) => who === person && hasKey(account))
     const named = realPeople(company, () => true), real = realPeople(company, keyed)
     // It ends for good when a second one counts, and does not come back when this service begins again with nothing in its hands.
@@ -107,7 +107,7 @@ export class Around {
 }
 
 /** Until Security has looked at a change that came past us, we read company-org as it was before. So the new name of a repository may stand there, and we don't know it. */
-export const orgWaits = ({ strangers }: Pick<World, 'strangers'>): string | undefined => strangers.some(s => s.repository === 'company-org') ? 'A change in company-org came past us, and Security has to look at it first' : undefined
+export const companyOrgWaits = ({ strangers }: Pick<World, 'strangers'>): string | undefined => strangers.some(s => s.repository === 'company-org') ? 'A change in company-org came past us, and Security has to look at it first' : undefined
 
 /** Did this commit come into main through a pull request that our check let in? GitHub keeps our check, and only our App can set it. */
 export async function cameThrough(github: GitHub, keep: Pick<Keep, 'fact' | 'wasLetIn'>, app: number, repository: string, commit: string): Promise<string | undefined> {
