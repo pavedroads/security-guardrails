@@ -1,7 +1,7 @@
 schema: spec-driven
 
 context: |
-  Repository security-guardrails of Paved Roads: the rules, and the service that asks for a yes. Owner: Security.
+  Repository security-guardrails of Paved Roads: the rules, and the approval service. Owner: Security.
   Paved Roads is an invented payments firm in the United Kingdom on a real platform.
   What several repositories share stands once, as a contract in the repository company-specs. Name a contract, never copy it.
   Write plain, short English that somebody new understands. Say app, component, alarm, approver, run record.

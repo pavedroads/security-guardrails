@@ -3,14 +3,17 @@
 import { createHash, randomUUID } from 'node:crypto'
 
 /** How long an order counts, in seconds. It is written into the order, and Pave and the sign-in read it there: no other place has a number. Long enough for a Pave that starts anew in between.
- *  What it costs: an order that hangs somewhere can still put somebody out five minutes after it was given, although two people have let them in by then. So Pave brings one after the other, and the one that lets them in comes last. */
+ *  One that hangs somewhere does no harm: the sign-in takes no list that is older than the one it has. */
 export const ORDER = 300
+/** Everybody who is out, by the number of each of their accounts on GitHub, and an invented person by the name. Beside each stands when, and by whom. `serial` grows with each change. `asks`: and can these sign in now?
+ *  `order` is for Pave, which can't read the rest. "out": somebody new is on it, and when that takes longer than a minute Pave calls Platform, at night too. */
+export type OutList = { serial: number, out: Record<string, string>, asks?: string[], order: 'out' | 'in' }
 const text = (data: string): string => Buffer.from(data).toString('base64url')
-export type Pave = { call: (method: 'GET' | 'POST', path: string, body?: object) => Promise<Response>, order: (name: string, by: string, order?: 'out' | 'in') => Promise<string>, hurry: (order: object) => Promise<string> }
+export type Pave = { call: (method: 'GET' | 'POST', path: string, body?: object) => Promise<Response>, order: (list: OutList) => Promise<string>, hurry: (order: object) => Promise<string> }
 
 export function openPave(address: string, sign: (bytes: Buffer) => Promise<Buffer>): Pave {
-  async function paper(typ: 'call+jwt' | 'order+jwt', audience: string, claims: object): Promise<string> {
-    const now = Math.floor(Date.now() / 1000), seconds = typ === 'order+jwt' ? ORDER : 60
+  async function paper(typ: 'call+jwt' | 'order+jwt' | 'people-out+jwt', audience: string, claims: object): Promise<string> {
+    const now = Math.floor(Date.now() / 1000), seconds = typ === 'call+jwt' ? 60 : ORDER
     const said = `${text(JSON.stringify({ alg: 'EdDSA', typ, kid: 'approval-calls' }))}.${text(JSON.stringify({ iss: 'approval', aud: audience, iat: now, exp: now + seconds, jti: randomUUID(), ...claims }))}`
     return `${said}.${(await sign(Buffer.from(said))).toString('base64url')}`
   }
@@ -20,8 +23,8 @@ export function openPave(address: string, sign: (bytes: Buffer) => Promise<Buffe
       const pass = await paper('call+jwt', address, { call: `${method} ${path}`, body: createHash('sha256').update(said).digest('base64url') })
       return fetch(address + path, { method, signal: AbortSignal.timeout(10_000), ...(said ? { body: said } : {}), headers: { authorization: `Bearer ${pass}`, ...(said ? { 'content-type': 'application/json' } : {}) } })
     },
-    // Security puts somebody out: Pave carries this paper to the program people, and can't write one itself.
-    order: (name, by, order = 'out') => paper('order+jwt', 'people', { order, name, by }),
+    // Who is out, always all of them: Pave carries this paper to the program people beside the sign-in, and can't write one itself.
+    order: list => paper('people-out+jwt', 'people', list),
     // What somebody stopped in a hurry (hurry.ts): this paper is for Pave itself.
     hurry: order => paper('order+jwt', 'pave', order),
   }

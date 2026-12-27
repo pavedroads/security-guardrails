@@ -132,9 +132,9 @@ export class Passkeys {
     this.#db.prepare('DELETE FROM questions WHERE account = ?').run(account)
   }
 
-  // Security puts somebody out: all their passkeys go, and every open question of theirs.
-  out(account: string) {
-    this.#db.prepare('DELETE FROM keys WHERE account = ?').run(account)
-    this.#db.prepare('DELETE FROM questions WHERE account = ?').run(account)
+  // Security puts somebody out: all their passkeys go, and every open question of theirs. From and until: when this name was theirs. Whoever has it now keeps their own.
+  out(account: string, from = '', until = '~') {
+    this.#db.prepare('DELETE FROM keys WHERE account = ? AND made >= ? AND made < ?').run(account, from, until)
+    if (until === '~') this.#db.prepare('DELETE FROM questions WHERE account = ?').run(account)
   }
 }

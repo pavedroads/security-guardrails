@@ -68,5 +68,5 @@ test('we speak with Pave as its description says', async t => {
   s.approval.keep.tell('R-1077', { record: 'R-1077', answer: 'yes', by: ['sofia-marques'], note: 'rehearsal' })
   await s.approval.letters()
   assert.ok(!s.approval.keep.untold().some(l => l.record === 'R-1077'))
-  assert.deepEqual([...new Set(pave.asked.map((a: any) => `${a.method} ${a.path.split('?')[0]} ${a.who}`))].sort(), ['GET /v1/approval/asks approval', 'GET /v1/approval/records approval', 'POST /v1/approval/answers approval'])
+  assert.deepEqual([...new Set(pave.asked.map((a: any) => `${a.method} ${a.path.split('?')[0]} ${a.who}`))].sort(), ['GET /v1/approval/asks approval', 'GET /v1/approval/records approval', 'POST /v1/approval/answers approval', 'POST /v1/approval/orders approval'])
 })

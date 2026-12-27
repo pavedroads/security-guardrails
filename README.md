@@ -1,6 +1,6 @@
 # security-guardrails
 
-Ten rules with a test each, and the service that asks for a yes. What it promises, and how far it is: [the spec](openspec/changes/guard-production/proposal.md), [how it is built](openspec/changes/guard-production/design.md), and [what is done and what is not](openspec/changes/guard-production/tasks.md).
+Ten rules with a test each, and the approval service. What it promises, and how far it is: [the spec](openspec/changes/guard-production/proposal.md), [how it is built](openspec/changes/guard-production/design.md), and [what is done and what is not](openspec/changes/guard-production/tasks.md).
 
 The rules are files. The yes is given by a person, with a second factor, on a machine of its own.
 
@@ -44,7 +44,7 @@ An app keeps one name for good, such as `refunds`. Its repository is called `pro
 | `again.ts` | for the day on which the key service is made again: signs every permit for production once more with the new key |
 | `keep.ts` | what this machine remembers: every yes with the text that was signed, and what it let in. An app stands there under its one name |
 | `asks.ts`, `look-answer.ts`, `calls.ts` | asks that are no pull request, and the calls to Pave |
-| `hurry.ts`, `hurry-page.ts`, `hurry-words.ts`, `hurry.js`, `hurry.css` | a bad hour: "that was not me", put somebody out, block an image, pause an agent |
+| `hurry.ts`, `hurry-page.ts`, `hurry-words.ts`, `hurry.js`, `hurry.css` | a bad hour: "that was not me", put somebody out, block an image, pause an agent. It knows who is out, and sends the sign-in the whole list after each change, by the number of each account |
 | `server.ts`, `page.ts`, `page.js`, `page.css`, `sheet.ts`, `partner-file.ts` | the page, and the lines that a key signs |
 | `clock.ts` | no permit is signed while our clock and GitHub's stand two minutes apart |
 | `visitors.ts`, `passkeys.ts`, `first-key.ts`, `stand-in-key.ts`, `rehearse.ts` | sign-in, passkeys, and the played yes of an invented person |

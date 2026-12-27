@@ -283,7 +283,7 @@ One engineer or approver of the team, or whoever is on call, SHALL be able to st
 - **GIVEN** Amara puts Owen out, and the sign-in does not answer
 - **WHEN** Amara looks at the page
 - **THEN** it says that Owen is out here and that their sign-in is still open, since when, and after a minute how Platform closes it by hand
-- **AND** the same order goes out again until the sign-in has done it, and a new one follows when the time of the first is over
+- **AND** the list of everybody who is out goes there again until the sign-in has shut them
 
 #### Scenario: A real person is let in again
 - **GIVEN** their line and their number left `company-org` when Security put them out
@@ -303,6 +303,25 @@ One engineer or approver of the team, or whoever is on call, SHALL be able to st
 - **THEN** the release stops (`platform-cli/requests-and-records`), and every yes of theirs that was not used yet is asked again
 - **AND** the image is blocked until Security has read it, because a permit can't be taken back
 - **AND** Sofia's second factor counts again only when one person from Security has confirmed it
+
+### Requirement: One list says who is out
+The approval service SHALL be the one that knows who is out. After each change it SHALL send the sign-in the whole list, signed, with a number that only grows. An older list never replaces a newer one. A real account stands there by its number on GitHub, and an invented person by the name. The sign-in SHALL read the list before it opens an account, and open nobody new while it can't. What somebody wrote there by hand stays until somebody takes it away by hand.
+
+#### Scenario: Somebody else gets the name of whoever is out
+- **GIVEN** Security put somebody out, and their account has another name on GitHub by now
+- **WHEN** the old name comes into `accounts.yaml` with the number of somebody else
+- **THEN** the new one comes in, and keeps their passkeys and their yeses
+- **AND** the first one stays out, with every account of theirs
+
+#### Scenario: A second account comes later
+- **GIVEN** Security put somebody out
+- **WHEN** another account of the same person comes into `accounts.yaml`
+- **THEN** it is out too, until two people let them in again
+
+#### Scenario: A list comes late
+- **GIVEN** Security put Owen out, two people let Owen in again, and Security put Owen out once more
+- **WHEN** the list of the time in between reaches the sign-in last
+- **THEN** the sign-in refuses it, and Owen stays out
 
 ### Requirement: The README shows the way of a yes
 Below "Who says yes" the README SHALL show a drawing of how one yes to production becomes a permit and the check `approval`, and which two locks look at them. Each box that stands for a file SHALL lead to it.
