@@ -8,7 +8,8 @@ import { attach } from '../statement.ts'
 import { ADDRESS, PAVE, begin, cell, played } from './begin.ts'
 import { BUILD } from './fake-github.ts'
 import { fakeRegistry } from './fake-registry.ts'
-import { teamText } from './people.ts'
+import type { Account } from '../requests.ts'
+import { account, teamText } from './people.ts'
 
 const { privateKey, publicKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' })
 const key = { sign: async (bytes: Buffer) => ecdsa('sha256', bytes, privateKey), publicKey: async () => publicKey.export({ type: 'spki', format: 'pem' }) as string }
@@ -53,13 +54,15 @@ async function release(t: any, change: { image?: string, staging?: number, ready
 }
 
 /** An app that `pave app create` made a moment ago: GitHub's own first commit, then the starter code from Pave. Nothing of it runs in production yet. */
-async function created(t: any, change: { first?: string, second?: string, later?: string } = {}) {
+async function created(t: any, change: { first?: string | Account, pen?: Account, second?: string | Account, later?: string } = {}) {
   const store = await fakeRegistry(true), app = 'fees', home = 'product-api-fees', repo = `pavedroads/${app}`
   t.after(() => store.close())
   const s = await begin(t, played({ 'repositories.yaml': 'product-api-refunds: checkout\nproduct-api-fees: checkout\nplatform-deployments: platform\n' }), { production: (github, a) => production({ github, numbers: of => a.desk.numbers(of), keep: a.keep, address: ADDRESS, store: store.registry, key, check, organisation: 'pavedroads', app: 6385411, now: () => NOW }) })
   for (const name of [home, 'security-scanning', 'security-scanning-results']) s.github.repo(name)
   const r = s.github.repos.get(home)!
-  r.activity.find(a => a.after === r.branches.main).actor.login = change.first ?? 'pavedroads-org-admin[bot]'
+  const { first = 'pavedroads-org-admin[bot]' } = change
+  r.activity.find(a => a.after === r.branches.main).actor = typeof first === 'string' ? account(first) : first
+  if (change.pen) r.commits.get(r.branches.main!)!.pen = change.pen
   let commit = s.github.push(home, 'main', change.second ?? PAVE, { 'app.yaml': 'name: fees\n', 'src/server.ts': 'one\n' })
   if (change.later) commit = s.github.push(home, 'main', change.later, { 'src/server.ts': 'two\n' })
   const image = store.image(repo, { layers: ['one'] }), text = (environment: string, record: string): string => cell(environment, { app, version: 'v1.0.0', image: `"${image}"`, record })
@@ -74,8 +77,8 @@ async function created(t: any, change: { first?: string, second?: string, later?
 }
 
 describe('The first version of an app', () => {
-  test('goes out with one yes: nobody has to read what Pave put there', async t => {
-    const r = await created(t), page = (await (await r.visitor('sofia-marques')).page('R-1006')).text
+  for (const [what, change] of [['nobody has to read what Pave put there', {}], ['also when both Apps have another name by now', { first: { ...account('pavedroads-org-admin[bot]'), login: 'a-new-name[bot]' }, second: { ...account(PAVE), login: 'another-new-name[bot]' } }]] as const) test(`goes out with one yes: ${what}`, async t => {
+    const r = await created(t, change), page = (await (await r.visitor('sofia-marques')).page('R-1006')).text
     assert.match(page, /<h1>Put fees live for the first time<\/h1>/)
     assert.match(page, /Changes: only the first files, which Pave put there/)
     assert.deepEqual([await r.says(), await r.permits(), r.github.check('platform-deployments', r.head).conclusion], ['Yes. It goes on now, and you can close this page.', 1, 'neutral'])
@@ -83,6 +86,8 @@ describe('The first version of an app', () => {
   const BAD: [string, Parameters<typeof created>[1]][] = [
     ['a line that somebody added after the first files', { later: 'an-owner' }], ['a second commit of Pave', { later: PAVE }], ['first files from a person', { second: 'an-owner' }],
     ['a repository that no App of ours made', { first: 'an-owner' }], ['one that Dependabot began', { first: 'dependabot[bot]' }],
+    ['one that somebody made who has the name of our App now', { first: { login: 'pavedroads-org-admin[bot]', id: 4711 } }], ['first files from somebody with the name of Pave', { second: { login: 'pavedroads-pave[bot]', id: 4711 } }],
+    ['a first commit that GitHub did not write down itself', { pen: { login: 'web-flow', id: 4711 } }],
   ]
   for (const [what, change] of BAD) test(`waits for a reader: ${what}`, async t => {
     const r = await created(t, change)
@@ -184,10 +189,11 @@ describe('Any approver of the team puts it live', () => {
   })
   test('Porthos holds it up, and nobody can say yes over that', async t => {
     const r = await release(t), { head } = r.put(r.text('production', 'v1.1.0', r.two, 'R-1077')), issue = { state: 'open', labels: [{ name: 'holds' }], body: `Image: ${r.two}` }
-    r.github.repos.get('security-scanning-results')!.issues.push({ number: 1, user: { login: 'somebody' }, ...issue })
+    const { issues } = r.github.repos.get('security-scanning-results')!, PORTHOS = account('pavedroads-security-scanning[bot]')
+    issues.push(...[account('somebody'), { ...PORTHOS, id: 4711 }, { login: PORTHOS.login }].map((user, n) => ({ number: n + 1, user, ...issue })))
     await r.approval.round()
-    assert.doesNotMatch(r.check(head).title, /holds it up/, 'only Porthos itself counts')
-    r.github.repos.get('security-scanning-results')!.issues.push({ number: 2, user: { login: 'pavedroads-porthos[bot]' }, ...issue })
+    assert.doesNotMatch(r.check(head).title, /holds it up/, 'only Porthos itself counts, and nobody else who has its name')
+    issues.push({ number: 4, user: { ...PORTHOS, login: 'a-new-name[bot]' }, ...issue })
     await assert.rejects((await r.visitor('sofia-marques')).yes('R-1077', r.key('sofia-marques')), /Porthos holds it up: one finding/)
   })
   const MISSING: [string, Parameters<typeof release>[1], string][] = [
@@ -298,7 +304,7 @@ describe('Stopping and starting again wait for nobody', () => {
     r.github.push('platform-deployments', 'main', PAVE, { [PATH]: r.text('production', 'v1.1.0', r.two, 'R-1077', { ...RUNS, ...more }) }, minutesAgo(4000))
     return r
   }
-  const holds = (r: Awaited<ReturnType<typeof runs>>): void => void r.github.repos.get('security-scanning-results')!.issues.push({ number: 1, user: { login: 'pavedroads-porthos[bot]' }, state: 'open', labels: [{ name: 'holds' }], body: `Image: ${r.two}` })
+  const holds = (r: Awaited<ReturnType<typeof runs>>): void => void r.github.repos.get('security-scanning-results')!.issues.push({ number: 1, user: account('pavedroads-security-scanning[bot]'), state: 'open', labels: [{ name: 'holds' }], body: `Image: ${r.two}` })
   const block = (r: Awaited<ReturnType<typeof runs>>): void => void r.github.push('security-guardrails', 'main', 'x', { 'blocked.yaml': `- ${r.two}  # R-1100\n` })
   const WHEN: [string, Parameters<typeof release>[1], (r: Awaited<ReturnType<typeof runs>>) => unknown][] = [
     ['all is well', {}, () => {}], ['Porthos said "ready" long ago', { ready: minutesAgo(600) }, () => {}], ['Porthos has found something', {}, holds], ['our store does not answer', {}, r => r.store.close()],

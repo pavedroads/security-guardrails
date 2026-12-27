@@ -1,5 +1,8 @@
 // The company of the example, for tests: five invented teams, fifteen invented people, and real accounts that nobody has.
+import { robots } from '@pavedroads/specs/words'
+import { parse } from 'yaml'
 import { type Company, readCompany } from '../company.ts'
+import type { Account } from '../requests.ts'
 import type { Change } from '../table.ts'
 
 const team = (name: string, buddy: string, members: string, invented = true) => `apiVersion: pavedroads.dev/v1\nkind: Team\nname: ${name}\npurpose: A team of the tests\nlead: ${members.split(':')[0]!.trim()}\nbuddy: ${buddy}\nbudget: £400 a month\n${invented ? 'invented: true\n' : ''}members:\n${members.split(/, (?![^{]*})/).map(m => `  ${m}\n`).join('')}`
@@ -33,5 +36,12 @@ export const workFiles = (more: Record<string, string> = {}): Record<string, str
   'strong-accounts.yaml': 'github: {platform: tom-okafor, security: amara-mensah}\n', ...more,
 })
 export const atWork = (more: Record<string, string> = {}): Company => company(workFiles(more))
+const NUMBERS: Record<string, number> = {
+  'a-reader': 14, evil: 66, 'web-flow': robots['web-flow'], 'dependabot[bot]': robots.dependabot, 'github-actions[bot]': robots['github-actions'],
+  ...Object.fromEntries((['pave', 'pave-approval', 'org-admin', 'org-settings', 'security-scanning'] as const).map(app => [`pavedroads-${app}[bot]`, robots[app]])),
+  ...Object.fromEntries([files().get('accounts.yaml')!, workFiles()['accounts.yaml']!].flatMap(text => Object.entries<any>(parse(text)).map(([name, line]) => [name, line.number ?? line]))),
+}
+/** An account as GitHub shows it. Robots have their real numbers, and people the ones in the lists above. Anybody else gets a number that nobody here has. */
+export const account = (login: string): Account => ({ login, id: NUMBERS[login] ?? 1_000_000_000 + [...login].reduce((sum, letter) => (sum * 31 + letter.charCodeAt(0)) % 1_000_000_007, 7) })
 export const everybody = Object.values(TEAMS).flatMap(([, m]) => m.split(', ').map(x => x.split(':')[0]!.trim()))
 export const code = (more: Partial<Change> = {}): Change => ({ repository: 'product-api-refunds', writers: ['leila-haddad'], files: [{ path: 'src/server.ts' }], ...more })

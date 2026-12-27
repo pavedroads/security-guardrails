@@ -47,7 +47,7 @@ Only these pass without a yes from anybody else, and only when Pave opened them:
 
 **In the minute between the two names** GitHub gives a token only for the name that it has. So `github.ts` asks for the new one first and then for the one before, and a name that GitHub does not know is no refusal.
 
-**A name can be given away, a number never.** GitHub leads an old name on only until somebody makes a new repository with it. So whether a branch is ours follows from GitHub's number of the repository. For an image the name and the number have to be right, and the certificate of its build holds both.
+**A name can be given away, a number never.** GitHub leads an old name on only until somebody makes a new repository with it. So whether a branch is ours follows from GitHub's number of the repository. For an image the name and the number have to be right, and the certificate of its build holds both. The same goes for accounts. A login changes with the name of an App or with a person's own wish, and then somebody else can have the old one. So robots are known by the numbers in `company-specs` (`robots`), and people by the numbers in `company-org/accounts.yaml`. Looked at: the number of the App itself, but GitHub shows it on some issues and not on others, and never on a commit.
 
 **Permits go into our own store,** because GitHub's registry takes nothing from an App. Only the one for a secret goes to Pave, with the answer. The store only takes additions, so it also keeps the last commits that came through here, and the day when a second real person first counted.
 
