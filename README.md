@@ -44,7 +44,7 @@ An app keeps one name for good, such as `refunds`. Its repository is called `pro
 | `again.ts` | for the day on which the key service is made again: signs every permit for production once more with the new key |
 | `keep.ts` | what this machine remembers: every yes with the text that was signed, and what it let in. An app stands there under its one name |
 | `asks.ts`, `look-answer.ts`, `calls.ts` | asks that are no pull request, and the calls to Pave |
-| `hurry.ts`, `hurry-page.ts`, `hurry-words.ts`, `hurry.js`, `hurry.css` | a bad hour: "that was not me", put somebody out, block an image, pause an agent. It knows who is out, and sends the sign-in the whole list after each change, by the number of each account |
+| `hurry.ts`, `hurry-page.ts`, `hurry-words.ts`, `hurry.js`, `hurry.css` | a bad hour: "that was not me", put somebody out, block an image, pause an agent. It knows who is out, and sends the sign-in the whole list after each change, by the number of each account. It calls Platform when the sign-in has not done it after a minute |
 | `server.ts`, `page.ts`, `page.js`, `page.css`, `sheet.ts`, `partner-file.ts` | the page, and the lines that a key signs |
 | `clock.ts` | no permit is signed while our clock and GitHub's stand two minutes apart |
 | `visitors.ts`, `passkeys.ts`, `first-key.ts`, `stand-in-key.ts`, `rehearse.ts` | sign-in, passkeys, and the played yes of an invented person |

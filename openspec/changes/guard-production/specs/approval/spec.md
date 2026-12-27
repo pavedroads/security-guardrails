@@ -281,8 +281,9 @@ One engineer or approver of the team, or whoever is on call, SHALL be able to st
 
 #### Scenario: The sign-in is silent while somebody has to go
 - **GIVEN** Amara puts Owen out, and the sign-in does not answer
-- **WHEN** Amara looks at the page
-- **THEN** it says that Owen is out here and that their sign-in is still open, since when, and after a minute how Platform closes it by hand
+- **WHEN** Amara looks at the page after a minute
+- **THEN** it says that Owen is out here and that their sign-in is still open, since when, and how Platform closes it by hand
+- **AND** an issue has called Platform: from Pave while the list waits at the sign-in, and else from the approval service
 - **AND** the list of everybody who is out goes there again until the sign-in has shut them
 
 #### Scenario: A real person is let in again
@@ -305,7 +306,7 @@ One engineer or approver of the team, or whoever is on call, SHALL be able to st
 - **AND** Sofia's second factor counts again only when one person from Security has confirmed it
 
 ### Requirement: One list says who is out
-The approval service SHALL be the one that knows who is out. After each change it SHALL send the sign-in the whole list, signed, with a number that only grows. An older list never replaces a newer one. A real account stands there by its number on GitHub, and an invented person by the name. The sign-in SHALL read the list before it opens an account, and open nobody new while it can't. What somebody wrote there by hand stays until somebody takes it away by hand.
+The approval service SHALL be the one that knows who is out. After each change it SHALL send the sign-in the whole list, signed, with a number that only grows, and with the numbers of the lists before it. A real account stands there by its number on GitHub, or as `github.NAME` while nobody knows the number. An invented person stands there by the name.
 
 #### Scenario: Somebody else gets the name of whoever is out
 - **GIVEN** Security put somebody out, and their account has another name on GitHub by now
@@ -317,6 +318,25 @@ The approval service SHALL be the one that knows who is out. After each change i
 - **GIVEN** Security put somebody out
 - **WHEN** another account of the same person comes into `accounts.yaml`
 - **THEN** it is out too, until two people let them in again
+- **AND** when the word that joined the two was a mistake and goes, the other account is in again, and Security confirms the passkey that it had
+
+#### Scenario: The line has gone already
+- **GIVEN** somebody's line has left `company-org`, and nobody put them out
+- **WHEN** Security puts out the name that they had last
+- **THEN** the account that had this name is out, whatever name it gets later
+
+#### Scenario: Somebody with two accounts says that it was not them
+- **WHEN** they say so with one of the two
+- **THEN** every sign-in, every open yes and every passkey of both ends, also what stands under a name of before
+
+### Requirement: The sign-in follows the list
+The sign-in SHALL read the list before it opens an account, and open nobody new while it can't. An older list SHALL never replace a newer one. What somebody wrote there by hand SHALL stay until somebody takes it away by hand.
+
+#### Scenario: The approval service has forgotten somebody
+- **GIVEN** the memory of the approval service comes back from a copy, and Security put somebody out after that copy was made
+- **WHEN** the next list reaches the sign-in
+- **THEN** the sign-in sees that this list does not know the one before it
+- **AND** they stay out by a line by hand, and the log of the sign-in says so until somebody looks at it
 
 #### Scenario: A list comes late
 - **GIVEN** Security put Owen out, two people let Owen in again, and Security put Owen out once more

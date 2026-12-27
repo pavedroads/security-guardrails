@@ -126,15 +126,15 @@ export class Passkeys {
 
   away(id: string) { this.#db.prepare('DELETE FROM keys WHERE id = ?').run(id) }
 
-  // "That was not me": their keys wait again, until somebody from Security has confirmed one.
-  suspend(account: string) {
-    this.#db.prepare('UPDATE keys SET confirmed = NULL WHERE account = ?').run(account)
-    this.#db.prepare('DELETE FROM questions WHERE account = ?').run(account)
+  // "That was not me": their keys wait again, until somebody from Security has confirmed one. From and until: when this name was theirs. Whoever has it now keeps their own.
+  suspend(account: string, from = '', until = '~') {
+    this.#db.prepare('UPDATE keys SET confirmed = NULL WHERE account = ? AND made >= ? AND made < ?').run(account, from, until)
+    if (until === '~') this.#db.prepare('DELETE FROM questions WHERE account = ?').run(account)
   }
 
-  // Security puts somebody out: all their passkeys go, and every open question of theirs. From and until: when this name was theirs. Whoever has it now keeps their own.
+  // Security puts somebody out: all their passkeys go, and every open question of theirs.
   out(account: string, from = '', until = '~') {
+    this.suspend(account, from, until)
     this.#db.prepare('DELETE FROM keys WHERE account = ? AND made >= ? AND made < ?').run(account, from, until)
-    if (until === '~') this.#db.prepare('DELETE FROM questions WHERE account = ?').run(account)
   }
 }

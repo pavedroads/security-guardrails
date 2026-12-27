@@ -81,8 +81,11 @@ test('somebody else, another address or two minutes later: no', async t => {
 test('put out: no key and no open question is left', async () => {
   const { passkeys, sofia, id } = await ready()
   passkeys.confirm(id, { account: 'amara-mensah', what: passkeys.confirmText(id) })
-  const options = await passkeys.askYes('sofia-marques', what)
+  const options = await passkeys.askYes('sofia-marques', what), one = await passkeys.askYes('sofia-marques', what), key = await passkeys.askKey('sofia-marques')
+  passkeys.out('sofia-marques', '', '2026-01-01T00:00:00.000Z')
+  assert.equal((await passkeys.yes('sofia-marques', sofia.answer(one))).what, what, 'somebody else had the name until then: whoever has it now keeps their question')
   passkeys.out('sofia-marques')
   await assert.rejects(passkeys.yes('sofia-marques', sofia.answer(options)), Refused)
+  await assert.rejects(passkeys.addKey('sofia-marques', sofia.register(key)), /two minutes/)
   assert.deepEqual(passkeys.keysOf('sofia-marques', true), [])
 })

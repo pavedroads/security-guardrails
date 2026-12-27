@@ -8,7 +8,7 @@ import { ORDER, type OutList, type Pave } from './calls.ts'
 import { accountsIn, type Company, isInvented, isSecurity, known, personOf, realCompany, same, shortName } from './company.ts'
 import { type Desk, quiet } from './desk.ts'
 import type { GitHub, Rights } from './github.ts'
-import { time } from './hurry-words.ts'
+import { time, WIKI } from './hurry-words.ts'
 import { approvers, readers } from './judge.ts'
 import type { Keep } from './keep.ts'
 import { type Passkeys, Refused } from './passkeys.ts'
@@ -18,9 +18,9 @@ import { full, inPublic, list } from './words.ts'
 import type { Around, World } from './world.ts'
 
 export type What = 'out' | 'block' | 'agent' | 'not-me'
-/** Whatever we know about it beside its name. `who`: see `Event`. `accounts`: the names that these accounts had on that day, and an invented person has none. `since`: when the sign-in had to hear of them once more. `record`, `request`: the yes that was not theirs. `because`: the "not me" that blocked this image. */
-export type More = { who?: string[], accounts?: string[], since?: string, team?: string, app?: string, version?: string, request?: string, record?: string, because?: number, image?: string, teams?: string[], leads?: string[], name?: string }
-/** `about`: the name on that day. `who`: what they go by for good: the number of each of their accounts, or the name of an invented person. An account stays there until they are let in again. */
+/** Whatever we know about it beside its name. `who`: see `Event`. `lent`: those of them that go again with a word in accounts.yaml (`#theirs`). `accounts`: the names that these accounts had on that day, and an invented person has none. `since`: when the sign-in had to hear of them once more. `record`, `request`: the yes that was not theirs. `because`: the "not me" that blocked this image. */
+export type More = { who?: string[], lent?: string[], accounts?: string[], since?: string, team?: string, app?: string, version?: string, request?: string, record?: string, because?: number, image?: string, teams?: string[], leads?: string[], name?: string }
+/** `about`: the name on that day. `who`: what they go by for good: the number of each of their accounts, "github.NAME" while nobody knows it, or the name of an invented person. A number stays there until they are let in again. */
 export type Event = { n: number, what: What, about: string, who: string[], more: More, by: string, standIn: boolean, reason: string, at: string, record?: string, ended?: string }
 export type Step = { step: string, done?: string, says?: string }
 export type EndYes = { account: string, standIn: boolean, at: string }
@@ -34,9 +34,11 @@ const BACK: Record<What, string[]> = { out: ['pave again', 'sign-in again', 'iss
 const OVER = 'It was over before this went out', LATE = 'It was over before the sign-in had done it', NO_LINE = 'It says so when their line stands in company-org again'
 const ISSUES: Rights = { issues: 'write' }, DIGEST = /^sha256:[0-9a-f]{64}$/, NAME = /^[a-z0-9][a-z0-9-]{0,62}$/
 const ELSE = 'not open yet, and nothing here keeps them out. Was their sign-in closed by hand? Are they away? Can a file of company-org not be read? Do too many changes wait for a yes? The log of the sign-in says which it is'
-const now = (): string => new Date().toISOString(), HOUR = 3_600_000, isNumber = (who: string): boolean => /^\d+$/.test(who)
+const now = (): string => new Date().toISOString(), HOUR = 3_600_000, REAL = 'github.', isNumber = (who: string): boolean => /^\d+$/.test(who), nameIn = (who: string): string => who.startsWith(REAL) ? who.slice(REAL.length) : who
 /** Nothing is wrong yet, and the next round looks again. */
 class Waits extends Error {}
+/** The last list that went out. `after`: the lists before it that the sign-in can have, from the last one that it had for sure. `heard`: it has this one. `shut`: who is shut out, as the sign-in said itself, and since when. */
+type Sent = { serial: number, after: number[], out?: OutList['out'], heard?: boolean, shut: Record<string, string> }
 type Options = { keep: Keep, passkeys: Passkeys, github: GitHub, address: string, pave?: Pave, site?: string, log?: (line: string) => void }
 
 export class Hurry {
@@ -45,16 +47,20 @@ export class Hurry {
   desk!: Desk
   #busy: Promise<void> | undefined
   #papers = new Map<string, { text: string, ends: number, refused?: string }>()      // on their way to the sign-in, by whom they ask about
-  #heard = { at: 0, tried: false }       // when the sign-in heard the list last since this service began, and did this round bring it?
+  #heard = 0                             // when the sign-in heard the list last since this service began
+  #read = ''                             // up to this commit of company-org it has read the history of accounts.yaml since it began
   constructor(options: Options) {
     this.#o = options
+    // The first version of hurry_words has one column less, and a copy of that memory can come back. The history fills the new one.
+    if (this.#db.prepare("SELECT count(*) AS n FROM pragma_table_info('hurry_words')").get()!.n === 3) { this.#db.exec('DROP TABLE hurry_words'); options.keep.dropFact('names read') }
     this.#db.exec(`
       CREATE TABLE IF NOT EXISTS hurry (n INTEGER PRIMARY KEY AUTOINCREMENT, what TEXT NOT NULL, about TEXT NOT NULL, more TEXT NOT NULL, by TEXT NOT NULL, stand_in INTEGER NOT NULL,
         reason TEXT NOT NULL, text TEXT NOT NULL, proof TEXT NOT NULL, at TEXT NOT NULL, record TEXT, ended TEXT) STRICT;
       CREATE TABLE IF NOT EXISTS hurry_steps (n INTEGER NOT NULL, step TEXT NOT NULL, done TEXT, says TEXT, tries INTEGER NOT NULL DEFAULT 0, next TEXT, PRIMARY KEY (n, step)) STRICT;
       CREATE TABLE IF NOT EXISTS hurry_ends (n INTEGER NOT NULL, account TEXT NOT NULL, stand_in INTEGER NOT NULL, text TEXT NOT NULL, proof TEXT NOT NULL, at TEXT NOT NULL, PRIMARY KEY (n, account)) STRICT;
       CREATE TABLE IF NOT EXISTS hurry_names (name TEXT NOT NULL, number INTEGER NOT NULL, since TEXT NOT NULL, PRIMARY KEY (name, since)) STRICT;
-      CREATE TABLE IF NOT EXISTS hurry_words (number INTEGER PRIMARY KEY, word TEXT NOT NULL, first TEXT NOT NULL) STRICT;`)
+      CREATE TABLE IF NOT EXISTS hurry_words (number INTEGER PRIMARY KEY, word TEXT NOT NULL, first TEXT NOT NULL, alone INTEGER NOT NULL) STRICT;`)
+    this.#next(this.#sent().out)
   }
   get #db() { return this.#o.keep.db }
 
@@ -65,11 +71,10 @@ export class Hurry {
   open(what?: What): Event[] { return (this.#db.prepare('SELECT * FROM hurry WHERE ended IS NULL ORDER BY n').all() as any[]).map(event).filter(e => !what || e.what === what) }
   steps(n: number): Step[] { return (this.#db.prepare('SELECT step, done, says FROM hurry_steps WHERE n = ? ORDER BY rowid').all(n) as any[]).map(s => ({ step: s.step, ...(s.done ? { done: s.done } : {}), ...(s.says ? { says: s.says } : {}) })) }
   /** Each by the name that the account has now, and once, whatever it was called when it said yes. */
-  ends(n: number): EndYes[] {
-    const all = (this.#db.prepare('SELECT account, stand_in, at FROM hurry_ends WHERE n = ? ORDER BY at').all(n) as any[]).map(y => ({ account: y.stand_in ? y.account : this.#nameNow(y.account, y.at), standIn: y.stand_in === 1, at: y.at }))
-    return [...new Map(all.map(y => [y.account, y])).values()]
-  }
-  isOut = (account: string, company: Company): boolean => this.open('out').some(e => e.who.includes(this.#who(company, account)))
+  ends(n: number): EndYes[] { return [...new Map(this.#yeses(n).map(y => [y.account, { account: y.account, standIn: y.stand_in === 1, at: y.at }])).values()] }
+  /** A yes stands there by what the person goes by for good. An older one has the name of that day. */
+  #yeses = (n: number): any[] => (this.#db.prepare('SELECT * FROM hurry_ends WHERE n = ? ORDER BY at').all(n) as any[]).map(y => ({ ...y, account: y.stand_in ? y.account : this.#nameNow(isNumber(y.account) ? Number(y.account) : this.#numberOf(y.account, y.at)) ?? nameIn(y.account) }))
+  isOut = (account: string, company: Company): boolean => this.#among(this.open('out').flatMap(e => e.who), company, account)
   /** It was over, and Security has put them out once more. */
   outAgain = (e: Event): boolean => this.open('out').some(o => o.n !== e.n && o.who.some(who => e.who.includes(who)))
 
@@ -79,51 +84,73 @@ export class Hurry {
   #numberOf(name: string, at: string): number | undefined {
     return (this.#db.prepare(`SELECT number FROM hurry_names a WHERE name = ? AND since <= ? AND NOT EXISTS (SELECT 1 FROM hurry_names b WHERE b.since > a.since AND b.since <= ? AND (b.name = a.name) != (b.number = a.number)) ORDER BY since DESC LIMIT 1`).get(name, at, at) as any)?.number
   }
-  #nameNow = (name: string, at: string): string => (this.#db.prepare('SELECT name FROM hurry_names WHERE number = ? ORDER BY since DESC LIMIT 1').get(this.#numberOf(name, at) ?? 0) as any)?.name ?? name
+  #nameNow = (number = 0): string | undefined => (this.#db.prepare('SELECT name FROM hurry_names WHERE number = ? ORDER BY since DESC LIMIT 1').get(number) as any)?.name
   /** Every name that they had, and from when until when it was theirs. */
   #names(who: string): { name: string, since: string, until: string }[] {
-    return !isNumber(who) ? [{ name: who, since: '', until: '~' }] : this.#db.prepare(`SELECT name, since, until FROM (SELECT name, number, iif(lag(since) OVER one IS NULL, '', since) AS since, lead(since, 1, '~') OVER one AS until FROM hurry_names WINDOW one AS (PARTITION BY name ORDER BY since)) WHERE number = ? ORDER BY since`).all(Number(who)) as any[]
+    return !isNumber(who) ? [{ name: nameIn(who), since: '', until: '~' }] : this.#db.prepare(`SELECT name, since, until FROM (SELECT name, number, iif(lag(since) OVER one IS NULL, '', since) AS since, lead(since, 1, '~') OVER one AS until FROM hurry_names WINDOW one AS (PARTITION BY name ORDER BY since)) WHERE number = ? ORDER BY since`).all(Number(who)) as any[]
   }
-  /** Who has which name. The word beside a second account is the name of their first one, and it means whoever had that name when somebody wrote it there. Had nobody it? Then it is the next one who gets it. */
+  /** Who has which name. The word beside a second account is the name of their first one, and it means whoever had that name when somebody wrote it there. Did nobody have it then? Then it is the next one who gets it. */
   #remember({ accounts, numbers }: Pick<Company, 'accounts' | 'numbers'>, since: string): void {
     for (const [name, number] of numbers) if (this.#numberOf(name, since) !== number) this.#db.prepare('INSERT OR REPLACE INTO hurry_names VALUES (?, ?, ?)').run(name, number, since)
-    for (const [name, word] of accounts) if (numbers.has(name)) this.#db.prepare('INSERT INTO hurry_words VALUES (?, ?, ?) ON CONFLICT DO UPDATE SET word = excluded.word, first = excluded.first WHERE word != excluded.word OR first = word')
-      .run(numbers.get(name)!, word === name ? '' : word, String(word === name ? numbers.get(name) : this.#numberOf(word, since) ?? word))
+    for (const [name, word] of accounts) if (numbers.has(name)) this.#db.prepare('INSERT INTO hurry_words VALUES (?, ?, ?, ?) ON CONFLICT DO UPDATE SET word = excluded.word, first = excluded.first, alone = max(alone, excluded.alone) WHERE word != excluded.word OR first = word')
+      .run(numbers.get(name)!, word === name ? '' : word, String(word === name ? numbers.get(name) : this.#numberOf(word, since) ?? word), word === name ? 1 : 0)
   }
-  /** Once: the history of accounts.yaml says who had which name before this service wrote it down. Somebody can be out since then, and only by the name. */
+  /** Did main of company-org move? Then the history of accounts.yaml says who had which name, also while this service did not look: before its first day, while it stood still, and after the copy that its memory came back from. */
   async #history(): Promise<void> {
-    const { keep, github } = this.#o
-    if (keep.fact('names read')) return
-    const { json } = await github.get('company-org', `commits?path=accounts.yaml&sha=${keep.fact('believed company-org') ?? 'main'}&per_page=100`)
-    this.#db.exec('DELETE FROM hurry_words')
-    for (const { sha, commit } of json.toReversed()) this.#remember(accountsIn(await github.file('company-org', 'accounts.yaml', sha)), new Date(commit.committer.date).toISOString())
-    keep.setFact('names read', now())
-    if (this.open('out').length) this.around.decided()
+    const { keep, github } = this.#o, last = keep.fact('names read'), read: [Pick<Company, 'accounts' | 'numbers'>, string][] = []
+    if (last && this.#read === keep.fact('believed company-org')) return
+    await this.around.now()
+    const main = keep.fact('believed company-org')!, { json } = await github.get('company-org', `commits?path=accounts.yaml&sha=${main}&per_page=100`)
+    for (const { sha, commit } of json) { if (sha === last) break; read.unshift([accountsIn(await github.file('company-org', 'accounts.yaml', sha)), new Date(commit.committer.date).toISOString()]) }
+    if (!last) this.#db.exec('DELETE FROM hurry_words')
+    for (const [said, at] of read) this.#remember(said, at)
+    // An older program wrote down only the name of a real account, also where it is over. An invented person keeps it.
+    for (const e of this.#db.prepare("SELECT * FROM hurry WHERE what IN ('out', 'not-me')").all().map(event)) {
+      const named = (one: string): boolean => !isNumber(one) && !(e.more.who && one.startsWith(REAL))
+      if ((e.more.accounts?.length ?? !e.standIn) && e.who.some(named)) this.#more(e, { who: e.who.map(one => named(one) ? String(this.#numberOf(nameIn(one), e.at) ?? REAL + nameIn(one)) : one) })
+    }
+    keep.setFact('names read', String(json[0]?.sha)); this.#read = main
+    if (read.length && this.open().length) this.around.decided()
   }
-  /** What this name goes by for good: the number of the account, as our list says it now or said it last. Whoever never had one goes by the name. */
-  #who = (company: Company, name: string): string => String(company.numbers.get(name) ?? (isInvented(company, name) ? name : this.#last(name)))
-  #last = (name: string): string => String(this.#numberOf(name, now()) ?? name)
+  /** What this name goes by for good: the number of the account, as our list says it now or said it last, or the name of an invented person. Without a line of its own the name means whoever had it last. */
+  #who = (company: Company, name: string): string => String(company.numbers.get(name) ?? (isInvented(company, name) ? name : known(company, name) ? this.#numberOf(name, now()) ?? REAL + name : this.#holder(name)))
+  /** Whoever had this name last. */
+  #holder = (name: string): string => String((this.#db.prepare('SELECT number FROM hurry_names WHERE name = ? ORDER BY since DESC LIMIT 1').get(name) as any)?.number ?? REAL + name)
+  #among = (all: string[], company: Company, name: string): boolean => { const who = this.#who(company, name); return all.includes(who) || (who !== name && all.includes(REAL + name)) }
 
-  /** The numbers of whoever is out come from our files. One that was missing joins them as soon as the files say it. So does each other account of the same person, also one whose line is gone today: it can come back under any name. */
-  #grow(company: Company, e: Event): void {
-    if ((e.more.accounts ? !e.more.accounts.length : e.standIn) || !this.#o.keep.fact('names read')) return                // an invented person has no account
-    const who = new Set(e.who.map(one => isNumber(one) ? one : String(this.#numberOf(one, e.at) ?? company.numbers.get(one) ?? one)))
-    const all = new Set([...who, ...(this.#numberOf(e.about, e.at) ? [] : [e.about])])      // not everybody has an account of this name: it can be only the word beside others
-    const pairs = this.#db.prepare('SELECT CAST(number AS TEXT) AS one, first FROM hurry_words').all() as { one: string, first: string }[]
-    for (let had = 0; e.what === 'out' && had < all.size;) { had = all.size; for (const { one, first } of pairs) if (all.has(one) || all.has(first)) all.add(one).add(first) }
-    for (const one of all) if (isNumber(one)) who.add(one)
-    if ([...who].join() === e.who.join()) return
-    this.#more(e, { who: [...who] })
-    if (e.what === 'out') this.#strip([...who], `${e.by} put them out`)
+  /** All accounts of the same person, also one whose line is gone today: it can come back under any name. `lent`: it stood in our list for itself before it got the word of somebody else. Such a word can be a mistake, and then the account goes again with it. */
+  #theirs(some: string[]): { who: string[], lent: string[] } {
+    const words = this.#db.prepare('SELECT CAST(number AS TEXT) AS one, first, alone FROM hurry_words').all() as { one: string, first: string, alone: number }[]
+    const all = (from: string[], by: typeof words): string[] => { const out = new Set(from.map(nameIn)); for (let had = 0; had < out.size;) { had = out.size; for (const { one, first } of by) if (out.has(one) || out.has(first)) out.add(one).add(first) } return [...new Set([...from, ...[...out].filter(isNumber)])] }
+    const own = all(some, words.filter(w => !w.alone)), who = all(own, words)
+    return { who, lent: who.filter(one => !own.includes(one)) }
   }
-  #more(e: Event, more: More): void { this.#db.prepare('UPDATE hurry SET more = ? WHERE n = ?').run(JSON.stringify({ ...e.more, who: e.who, ...more }), e.n) }
+  /** The numbers of whoever is out come from our files. One that was missing joins them as soon as the files say it, and so does each other account of the same person. */
+  #grow(company: Company, e: Event): void {
+    const own = e.who.filter(one => !e.more.lent?.includes(one))
+    if (!this.#o.keep.fact('names read') || !own.some(one => isNumber(one) || one.startsWith(REAL))) return            // an invented person has no account
+    const more = this.#theirs(own.map(one => String(one.startsWith(REAL) && company.numbers.get(nameIn(one)) || one)))
+    if (more.who.join() === e.who.join()) return
+    this.#more(e, more)
+    const joined = more.who.filter(one => !e.who.includes(one))
+    for (const one of joined) this.#keysOf(more.lent.includes(one) ? 'not-me' : e.what, [one])          // after a mistake Security confirms the key that they have
+    this.#yesesOf(e.what, joined, e.by)
+    if (e.what === 'not-me' && joined.length) this.#anew(e)
+  }
+  #more(e: Event, more: More): void { this.#db.prepare('UPDATE hurry SET more = ? WHERE n = ?').run(JSON.stringify({ ...this.one(e.n)!.more, ...more }), e.n) }
+  /** The sign-in has to hear of them once more, because it never heard of one of their accounts. */
+  #anew(e: Event): void {
+    if (!this.steps(e.n).find(s => s.step === 'sign-in')?.done) return
+    this.#db.prepare("UPDATE hurry_steps SET done = NULL, says = NULL, next = NULL WHERE n = ? AND step LIKE 'sign-in%'").run(e.n)
+    this.#db.prepare("DELETE FROM hurry_steps WHERE n = ? AND step LIKE 'platform%'").run(e.n)
+    this.#more(e, { since: now() })
+  }
 
   /** Counts from this second on, for every question that this machine answers: whoever is out has no right and is asked for nothing, and a blocked image gets no permit. */
   decide = (company: Company, lists: Lists): void => {
     this.#remember(company, now())
     for (const e of [...this.open('out'), ...this.open('not-me')]) this.#grow(company, e)
-    const all = new Set(this.open('out').flatMap(e => e.who)), accounts = [...company.accounts].filter(([account]) => all.has(this.#who(company, account)))
-    const out = (name: string): boolean => all.has(this.#who(company, name)) || (!company.accounts.has(name) && accounts.some(([, person]) => person === name))
+    const all = this.open('out').flatMap(e => e.who), accounts = [...company.accounts].filter(([account]) => this.#among(all, company, account)), out = (name: string): boolean => this.#among(all, company, name) || (!company.accounts.has(name) && accounts.some(([, person]) => person === name))
     company.owners = company.owners.filter(o => !out(o))
     for (const team of company.teams.values()) for (const m of team.members) { if (out(m.name)) m.away = true; if (m.playedBy && out(m.playedBy)) delete m.playedBy }
     for (const [account] of accounts) company.accounts.delete(account)
@@ -143,10 +170,10 @@ export class Hurry {
       const back = e.ended !== undefined && this.recordOf(e.n, 'pave again') === record
       if ((e.more.because && !back) || !(back || (!e.ended && e.record === record))) continue
       const fits = e.what === 'block' ? change.files.length === 1 && change.files[0]!.path === 'blocked.yaml' && onlyLine(change.files[0]!, e.about, back) && !(back && this.open('block').some(b => b.about === e.about))
-        : e.what === 'out' && !back && change.files.length > 0 && change.files.every(f => onlyWithout(f, name => e.who.includes(this.#who(company, name)) || (name === e.about && !company.numbers.has(name))))
+        : e.what === 'out' && !back && change.files.length > 0 && change.files.every(f => onlyWithout(f, name => this.#among(e.who, company, name)))
       if (!fits) continue
       if (e.what === 'out') change.asks = ['block']                  // stopping needs one from Security, also when they asked for it themselves
-      const row = this.#db.prepare('SELECT * FROM hurry WHERE n = ?').get(e.n) as any, yeses = back ? this.#db.prepare('SELECT * FROM hurry_ends WHERE n = ?').all(e.n) as any[] : [{ account: e.by, stand_in: row.stand_in, proof: row.proof, text: row.text }]
+      const row = this.#db.prepare('SELECT * FROM hurry WHERE n = ?').get(e.n) as any, yeses = back ? this.#yeses(e.n) : [{ account: e.by, stand_in: row.stand_in, proof: row.proof, text: row.text }]
       const had = this.#o.keep.answers(request.id, request.sheet.digest)
       for (const y of yeses) if (!had.some(a => a.account === y.account)) this.#o.keep.answered({ request: request.id, digest: request.sheet.digest, head: request.head, account: y.account, standIn: y.stand_in === 1, answer: 'yes', reason: `It was agreed in a hurry already: ${this.#o.address}/hurry/${e.n}` }, y.text, JSON.parse(y.proof))
       return
@@ -187,16 +214,16 @@ export class Hurry {
     const world = await this.around.now(), { company } = world, security = isSecurity(company, me, standIn), ask = `Ask ${list(approvers(company, 'security').map(n => shortName(company, n)), 'or') || 'Security'}.`
     const had = this.open(what).some(e => e.about === about)
     if (what === 'out') {
-      const rows = this.people(world).flatMap(t => t.names.map(n => ({ ...n, team: t.team }))).filter(n => n.name === about), row = rows.find(n => !n.out) ?? rows[0]
+      const rows = this.people(world).flatMap(t => t.names.map(n => ({ ...n, team: t.team }))).filter(n => n.name === about), left = isNumber(this.#who(company, about)) ? { role: 'real account', team: 'real accounts', out: this.isOut(about, company) } : undefined
+      const row = rows[0] ?? left      // `left`: no line any more, and perhaps they can still sign in
       if (!row) return undefined
       const real = row.role === 'real account' || company.accounts.has(about), name = real ? about : full(about)
-      const own = [...company.accounts].filter(([, person]) => person === personOf(company, about)).map(([account]) => account).sort((a, b) => Number(b === about) - Number(a === about))
-      const accounts = own.length || isInvented(company, about) ? own : [about], who = accounts.length ? accounts.map(account => this.#who(company, account)) : [about]
+      const accounts = [...new Set([...isInvented(company, about) ? [] : [about], ...[...company.accounts].filter(([, person]) => person === personOf(company, about)).map(([account]) => account)])], who = accounts.length ? this.#theirs(accounts.flatMap(account => [this.#who(company, account), ...known(company, account) && !company.numbers.has(account) ? [REAL + account] : []])).who : [about]      // a number of before can be somebody else's
       const refusal = !security ? `No. Only Security puts somebody out. ${ask}` : same(company, about, me) ? 'No. You can\'t put yourself out. If somebody uses your name, take "That was not me".' : row.out ? `${name} is out already.` : standIn && accounts.length ? 'No. You are played in a rehearsal, so you can put out invented people only.' : undefined
       return {
         what, about, heading: `Put ${name} out`, button: `Put ${name} out`, why: `Why does ${name} have to go?`, more: { ...(row.team === 'real accounts' ? {} : { team: row.team }), who, accounts, name }, ...(refusal ? { refusal } : {}),
         now: ['This page lets them in no more, and their passkeys are gone.', 'Every yes of theirs that nobody has used yet is asked again.'],
-        later: ['Their sign-in ends. A pass that they still hold ends by itself within five minutes.', standIn ? 'This is a rehearsal, so their line in company-org stays.' : 'Their line leaves company-org.'],
+        later: ['Their sign-in ends. A pass that they still hold ends by itself within five minutes.', standIn ? 'This is a rehearsal, so their line in company-org stays.' : rows.length ? 'Their line leaves company-org.' : 'Their line has left company-org already.'],
       }
     }
     if (what === 'block') {
@@ -232,16 +259,19 @@ export class Hurry {
   /** One touch, and it counts. */
   async start(choice: Choice, by: string, standIn: boolean, reason: string, text: string, proof: object): Promise<Event> {
     const e = this.#write(choice.what, choice.about, choice.more, by, standIn, reason, text, proof)
-    if (e.what === 'out') this.#strip(e.who, `${by} put them out`)
+    if (e.what === 'out') { this.#keysOf('out', e.who); this.#yesesOf('out', e.who, by) }
     this.#after()
     return e
   }
 
-  /** Their passkeys and their yeses go, under each name that these accounts had. Whoever has such a name now keeps their own. */
-  #strip(all: string[], why: string): void { for (const who of all) for (const { name, since, until } of this.#names(who)) { this.#o.keep.takeBack(name, why, since, until); this.#unsay(name, since, until); this.#o.passkeys.out(name, since, until) } }
-  /** Ending something takes a yes too. One of theirs counts no more there either, for as long as it has not ended. */
-  #unsay(account: string, since = '', until = '~'): void {
-    for (const { n } of this.#db.prepare('DELETE FROM hurry_ends WHERE account = ? AND at >= ? AND at < ? AND n IN (SELECT n FROM hurry WHERE ended IS NULL) RETURNING n').all(account, since, until) as { n: number }[]) (this.#o.log ?? console.log)(`in a hurry, ${n}: the yes of ${account} to end it does not count any more`)
+  /** Their passkeys go, and after "that was not me" they wait until somebody from Security has confirmed one. Under each name that these accounts had: whoever has such a name now keeps their own. */
+  #keysOf(what: What, who: string[]): void { for (const { name, since, until } of who.flatMap(one => this.#names(one))) if (what === 'out') this.#o.passkeys.out(name, since, until); else this.#o.passkeys.suspend(name, since, until) }
+  /** Their yeses go too. Ending something takes a yes as well, and one of theirs counts no more there either, for as long as it has not ended. */
+  #yesesOf(what: What, all: string[], by: string): void {
+    for (const who of all) for (const { name, since, until } of this.#names(who)) {
+      this.#o.keep.takeBack(name, what === 'out' ? `${by} put them out` : 'they said: that was not me', since, until)
+      for (const { n } of this.#db.prepare('DELETE FROM hurry_ends WHERE (account = ? OR (account = ? AND at >= ? AND at < ?)) AND n IN (SELECT n FROM hurry WHERE ended IS NULL) RETURNING n').all(who, name, since, until) as { n: number }[]) (this.#o.log ?? console.log)(`in a hurry, ${n}: the yes of ${name} to end it does not count any more`)
+    }
   }
 
   /** The last yeses with my name. */
@@ -252,26 +282,26 @@ export class Hurry {
   }
   #used = (a: { request: string, head: string }): boolean => { const [, repository, number] = /^(.+)\/(\d+)$/.exec(a.request) ?? []; return repository ? this.#o.keep.wasLetIn(repository, Number(number), a.head) !== undefined : this.#o.keep.fact(`answered ${a.request}`) === 'passes' }
 
-  /** "That was not me." It needs no key, because the key may be in the wrong hand. `id`: the yes that was not mine. */
-  async notMe(me: string, id?: number, heardBy: 'us' | 'Pave' = 'us', record?: string): Promise<Event> {
+  /** "That was not me." It needs no key, because the key may be in the wrong hand. It counts for every account of theirs. `id`: the yes that was not mine. `heard`: they said it to Pave, about this run record, and had the name `me` at that time. */
+  async notMe(me: string, id?: number, heard?: { record: string, at?: string }): Promise<Event> {
     // Their key says who they are when GitHub is silent and nobody knows our lists: this stops for nobody.
-    const { standIn, who } = await this.around.now().then(({ company }) => ({ standIn: !company.accounts.has(me), who: this.#who(company, me) }), () => ({ standIn: this.#o.passkeys.keysOf(me, true).some(k => k.stand_in === 1), who: this.#last(me) }))
+    const { standIn, one } = await this.around.now().then(({ company }) => ({ standIn: isInvented(company, me), one: this.#who(company, me) }), () => ({ standIn: this.#o.passkeys.keysOf(me, true).some(k => k.stand_in === 1), one: this.#holder(me) }))
+    const { who, lent } = standIn ? { who: [me], lent: [] } : this.#theirs([String((heard?.at && this.#numberOf(me, heard.at)) || one)])
     const a = id === undefined ? undefined : this.#db.prepare("SELECT * FROM answers WHERE rowid = ? AND account = ? AND answer = 'yes'").get(id, me) as any
     if (id !== undefined && !a) throw new Refused('No yes with this number has your name.')
-    const said = String(a?.text ?? ''), image = /^Image: .*?(sha256:[0-9a-f]{64})/m.exec(said)?.[1], named = record ?? /^Run record: (R-\d+)/m.exec(said)?.[1] ?? /^(R-\d+)$/.exec(a?.request ?? '')?.[1]
+    const said = String(a?.text ?? ''), image = /^Image: .*?(sha256:[0-9a-f]{64})/m.exec(said)?.[1], named = heard?.record ?? /^Run record: (R-\d+)/m.exec(said)?.[1] ?? /^(R-\d+)$/.exec(a?.request ?? '')?.[1]
     const had = this.open('not-me').find(e => e.about === me && e.more.request === a?.request && e.more.record === named)
     if (had) return had
     const name = standIn ? full(me) : me, [, repository, number] = /^(.+)\/(\d+)$/.exec(a?.request ?? '') ?? []
     const no = (digest: string, head: string, text: string): void => this.#o.keep.answered({ request: a.request, digest, head, account: me, standIn: a.stand_in === 1, answer: 'no', reason: 'The yes with this name was not theirs' }, text, {})
     // All of our half, before anybody else is asked anything. When this machine stops in the middle, nothing of it stands, and whoever says it once more is heard.
-    this.#o.passkeys.suspend(me)
+    this.#keysOf('not-me', who)
     const e = this.#o.keep.together(() => {
-      const e = this.#write('not-me', me, { who: [who], name, ...(a ? { request: a.request } : {}), ...(named ? { record: named } : {}), ...(image ? { image } : {}) }, me, standIn, a ? `The yes to "${said.split('\n')[0]}" was not theirs` : named ? `${named} was not theirs` : 'Somebody else may have their sign-in or their key', said, {})
-      if (heardBy === 'Pave') for (const step of ['issue', 'pave']) this.#done(e.n, step, 'Pave has done it')          // they said it there, and Pave called Security already
+      const e = this.#write('not-me', me, { who, lent, name, ...(a ? { request: a.request } : {}), ...(named ? { record: named } : {}), ...(image ? { image } : {}) }, me, standIn, a ? `The yes to "${said.split('\n')[0]}" was not theirs` : named ? `${named} was not theirs` : 'Somebody else may have their sign-in or their key', said, {})
+      if (heard) for (const step of ['issue', 'pave']) this.#done(e.n, step, 'Pave has done it')          // they said it there, and Pave called Security already
       // What was let in and is not merged yet stops here. What is merged goes back through Pave.
       if (repository) this.#o.keep.stop(repository, Number(number), a.head)
-      this.#o.keep.takeBack(me, 'they said: that was not me')
-      this.#unsay(me)
+      this.#yesesOf('not-me', who, me)
       if (a) no(a.digest, a.head, said)
       if (image && !this.open('block').some(b => b.about === image)) {
         const app = /^App: ([a-z0-9-]+)/m.exec(said)?.[1], version = /^Version: .*?([^\s]+)$/m.exec(said)?.[1]
@@ -295,7 +325,7 @@ export class Hurry {
     if (e.ended) return 'This is over already.'
     if (e.what === 'not-me') return 'This ends when Security has confirmed a passkey of theirs again.'
     if (standIn && !e.standIn) return 'No. A real person did this, so real people end it.'
-    if (e.what === 'out' && [...company.numbers.keys(), e.about].some(name => e.who.includes(this.#who(company, name)) && same(company, name, me))) return 'No. Somebody else lets you in again.'
+    if (e.what === 'out' && [...company.numbers.keys(), e.about].some(name => this.#among(e.who, company, name) && same(company, name, me))) return 'No. Somebody else lets you in again.'
     if (had.some(y => same(company, y.account, me))) return `Your yes is there. ${short((had.some(y => guards.some(g => same(company, g, y.account))) ? others : guards).filter(n => !same(company, n, me))) || 'Somebody else'} has to say it too.`
     if (!mine(others)) return `No. Two people end this: ${short(others)}.`
     if (had.length && !mine(guards) && !had.some(y => guards.some(g => same(company, g, y.account)))) return `No. One of the two has to be ${short(guards)}.`
@@ -309,8 +339,9 @@ export class Hurry {
 
   endSheet = (e: Event, me: string): Sheet => makeSheet(ENDS[e.what as 'out'](e), [{ label: 'Number', value: String(e.n) }, { label: 'Who or what', value: exactly(e.about, { ...e.more, who: e.who }) }, { label: 'Asked by', value: me }], [])
   async end(e: Event, me: string, standIn: boolean, text: string, proof: object): Promise<boolean> {
-    this.#db.prepare('INSERT OR IGNORE INTO hurry_ends VALUES (?, ?, ?, ?, ?, ?)').run(e.n, me, standIn ? 1 : 0, text, JSON.stringify(proof), now())
-    if (!this.enough(e, await this.around.now())) return false
+    const world = await this.around.now()
+    this.#db.prepare('INSERT OR IGNORE INTO hurry_ends VALUES (?, ?, ?, ?, ?, ?)').run(e.n, standIn ? me : this.#who(world.company, me), standIn ? 1 : 0, text, JSON.stringify(proof), now())
+    if (!this.enough(e, world)) return false
     this.#over(e)
     return true
   }
@@ -334,25 +365,28 @@ export class Hurry {
   /** Brings each open step on its way, until somebody has taken it. It never throws. */
   round(): Promise<void> { return this.#busy ??= this.#round().catch(error => (this.#o.log ?? console.log)(`in a hurry: ${error.message}`)).finally(() => { this.#busy = undefined }) }
   async #round(): Promise<void> {
-    this.#heard.tried = false
     await this.#history().catch(() => { /* GitHub is silent, and the next round asks again */ })
     await this.#fromPave()
-    for (const e of this.open('not-me')) if (this.#o.passkeys.keysOf(e.about).length) this.#over(e)          // Security has confirmed a key of theirs again
+    for (const e of this.open('not-me')) if (e.who.flatMap(one => this.#names(one)).some(({ name, since, until }) => this.#o.passkeys.keysOf(name).some(k => k.made >= since && k.made < until))) this.#over(e)          // Security has confirmed a key of theirs again
     const due = (): { n: number, step: string, tries: number, next: string | null }[] => {
       // Did the sign-in never hear of an account of theirs? That is so when it joined them later, and on the day when this list begins.
-      for (const e of this.open('out')) if (!this.#has(e.who) && this.#db.prepare("UPDATE hurry_steps SET done = NULL, says = NULL, next = NULL WHERE n = ? AND step = 'sign-in' AND done IS NOT NULL").run(e.n).changes) this.#more(e, { since: now() })
+      for (const e of this.open('out')) if (!this.#closed(e.who)) this.#anew(e)
       return this.#db.prepare('SELECT n, step, tries, next FROM hurry_steps WHERE done IS NULL AND (next IS NULL OR next <= ?) ORDER BY n, rowid').all(now()) as any[]
     }
     // What came in while this ran is new, so it goes out in the same round. What failed waits a little longer each time, five minutes at most.
     for (let all = due(); all.length; all = due().filter(s => s.next === null)) for (const { n, step, tries } of all) {
-      try { this.#done(n, step, await this.#step(this.one(n)!, step)) }
+      try {
+        this.#done(n, step, await this.#step(this.one(n)!, step))
+        if (step === 'sign-in') this.#db.prepare("INSERT OR IGNORE INTO hurry_steps (n, step) SELECT n, 'platform again' FROM hurry_steps WHERE n = ? AND step = 'platform'").run(n)
+      }
       catch (error) {
         const waits = error instanceof Waits, pause = waits ? 10_000 : Math.min(300_000, 10_000 * 2 ** tries)      // somebody waits at this door, so each round looks after it
         this.#db.prepare('UPDATE hurry_steps SET says = ?, tries = ?, next = ? WHERE n = ? AND step = ?').run(plain((error as Error).message, 200), waits ? tries : tries + 1, new Date(Date.now() + pause).toISOString(), n, step)
       }
     }
-    // The sign-in hears the list once more each hour, and when this service begins. So it has it again after it lost its own.
-    if (this.#o.pave && !this.#heard.tried && (this.#moved() || Date.now() - this.#heard.at > HOUR)) await this.#tell().catch(() => { /* the next round brings it */ })
+    // The sign-in hears the list once more each hour, and when this service begins. So it has it again after it lost its own. A paper that asks about somebody brings it too, for as long as it counts.
+    const asked = [...this.#papers].some(([asks, { ends }]) => asks && ends > Date.now())
+    if (this.#o.pave && (this.#changed() || (!asked && (!this.#sent().heard || Date.now() - this.#heard > HOUR)))) await this.#tell().catch(() => { /* the next round brings it */ })
   }
   #done(n: number, step: string, says: string) { this.#db.prepare('UPDATE hurry_steps SET done = ?, says = ? WHERE n = ? AND step = ?').run(now(), says, n, step) }
 
@@ -360,13 +394,13 @@ export class Hurry {
   async #fromPave(): Promise<void> {
     for (const { body } of this.#db.prepare(`SELECT body FROM records WHERE body LIKE '%"notMe":[{%'`).all() as { body: string }[]) {
       const said = JSON.parse(body)
-      for (const { person } of said.notMe ?? []) {
+      for (const { person, at } of said.notMe ?? []) {
         const fact = `not me ${said.record} ${person}`
         if (!NAME.test(String(person)) || this.#o.keep.fact(fact)) continue
         const yeses = this.#db.prepare("SELECT rowid AS id, text FROM answers WHERE account = ? AND answer = 'yes' AND text LIKE ? ORDER BY rowid DESC").all(person, `%Run record: ${said.record}%`) as { id: number, text: string }[]
         const a = yeses.find(one => one.text.split('\n').includes(`Run record: ${said.record}`))       // R-1077 begins like R-107
         // It counts as heard when it is done, and never before. What fails here comes again in the next round, and holds up nothing else.
-        try { await this.notMe(String(person), a?.id, 'Pave', said.record); this.#o.keep.setFact(fact, now()) }
+        try { await this.notMe(String(person), a?.id, { record: said.record, at }); this.#o.keep.setFact(fact, now()) }
         catch (error) { (this.#o.log ?? console.log)(`${said.record}: ${person} says it was not them, and our half is not done yet: ${(error as Error).message}`) }
       }
     }
@@ -377,12 +411,14 @@ export class Hurry {
     // Over before it went out: then nothing goes out, and nothing has to come back.
     if (e.ended && e.what !== 'not-me' && !again) return step === 'sign-in' ? LATE : OVER
     if (again && this.steps(e.n).find(s => s.step === step.slice(0, -6))?.says === OVER) return 'Nothing had gone out'
-    if (step.startsWith('issue')) {
-      const { company } = await this.around.now()
-      if (again && !this.listed(e, await this.around.now()) && e.what === 'out') throw new Waits(NO_LINE)
-      if (again) return this.#tellEnd(e)
-      const { repository, title, body, assignees } = this.issue(e, company)
-      const all = await github.all(repository, 'issues?state=all&labels=alarm', { rights: ISSUES }), same = all.find(i => isRobot(i.user, 'approval') && String(i.body).includes(`<!-- in a hurry ${e.n} ${e.at} -->`))
+    const late = step.startsWith('platform')
+    if (late && !again && this.steps(e.n).find(s => s.step === 'sign-in')?.done) return OVER
+    if (step.startsWith('issue') || late) {
+      const world = await this.around.now()
+      if (again && !late && !this.listed(e, world) && e.what === 'out') throw new Waits(NO_LINE)
+      if (again) return this.#tellEnd(e, late)
+      const { repository, title, body, assignees, mark } = this.issue(e, world.company, late)
+      const all = await github.all(repository, 'issues?state=all&labels=alarm', { rights: ISSUES }), same = all.find(i => isRobot(i.user, 'approval') && String(i.body).includes(mark))
       const { number } = same ?? await github.issue(repository, { title, body, labels: ['alarm'], assignees }, ISSUES)
       return `https://github.com/pavedroads/${repository}/issues/${number}`
     }
@@ -414,84 +450,90 @@ export class Hurry {
     const all = this.#db.prepare("SELECT * FROM hurry h WHERE (what = 'out' AND ended IS NULL) OR (what = 'not-me' AND EXISTS (SELECT 1 FROM hurry_steps s WHERE s.n = h.n AND s.step = 'sign-in' AND s.done IS NULL))").all().map(event)
     return Object.fromEntries(all.flatMap(e => e.who.map(who => [who, `${e.at} by ${e.by}`])).sort())
   }
-  /** The last list that went out. `shut`: who of them is shut out, as the sign-in said itself, and `at`: since when. `heard`: it said so of all of them. */
-  #sent = (): Pick<OutList, 'serial' | 'out'> & { shut: string[], at?: string, heard?: boolean } => JSON.parse(this.#o.keep.fact('list') ?? '{"serial":0,"shut":[]}')
-  #has = (who: string[]): boolean => { const { shut } = this.#sent(); return who.every(one => shut.includes(one)) }
-  #moved = (): boolean => { const { out, heard } = this.#sent(); return !heard || JSON.stringify(out) !== JSON.stringify(this.list()) }
+  #sent = (): Sent => ({ serial: 0, after: [], shut: {}, ...JSON.parse(this.#o.keep.fact('list') ?? '{}') })
+  /** Each change gets a new number, and so does each start of this service: it can have come back from an older copy of its memory, and then the sign-in has a newer list. So the number comes from the clock. */
+  #next(out?: OutList['out']): Sent {
+    const { serial, after, heard, shut } = this.#sent(), all = [...heard ? [] : after, serial], list = { serial: Math.max(serial + 1, Date.now()), after: all.toSpliced(1, all.length - 1000), out, shut: Object.fromEntries(Object.entries(shut).filter(([who]) => Object.hasOwn(out ?? {}, who))) }      // whoever is off it can come in as soon as it has gone out, whatever we hear
+    this.#o.keep.setFact('list', JSON.stringify(list)); this.#papers.clear()
+    return list
+  }
+  /** Since when all of them are shut out. Undefined: the sign-in has not said that. */
+  #closed = (who: string[]): string | undefined => { const { shut } = this.#sent(); return who.every(one => shut[one]) ? who.map(one => shut[one]!).sort().at(-1) : undefined }
+  #changed = (): boolean => JSON.stringify(this.#sent().out) !== JSON.stringify(this.list())
 
-  /** Brings the whole list to the sign-in. Pave carries the paper, and says how it went. The same paper goes to Pave each time, and a new one when its time is over.
-   *  When everybody on it is shut out, this ends, and says since when these other ones can sign in: nothing means not yet. Until then it throws how far it is. */
-  async #tell(still = '', since = now(), asks: string[] = []): Promise<string | undefined> {
-    const { keep, pave } = this.#o, out = this.list(), key = asks.join()
-    let list = this.#sent(), paper = this.#papers.get(key), silent = 'the sign-in does not answer'
-    // Only a change gets a new number. Does this service come back from an older copy of its memory? Then the sign-in knows a newer list, and lets nobody in because of the old one.
-    if (JSON.stringify(list.out) !== JSON.stringify(out)) {
-      list = { serial: list.serial + 1, out, shut: list.shut.filter(who => Object.hasOwn(out, who)), at: list.at }      // whoever is off it can come in as soon as it has gone out, whatever we hear
-      keep.setFact('list', JSON.stringify(list)); this.#papers.clear(); paper = undefined
+  /** Brings the whole list to the sign-in, and says since when it is so for whoever it `asks` about: shut out, or open when they are not on the list. Until then it throws how far it is. `since`: they wait since then. `n`: the event that they belong to.
+   *  Pave carries the paper, and says how it went. The same paper goes to Pave each time, and a new one when its time is over. */
+  async #tell(asks: string[] = [], since = now(), n?: number): Promise<string> {
+    const { keep, pave } = this.#o, all = this.list(), key = asks.join(), sent = this.#sent(), had = this.#papers.get(key), over = had !== undefined && had.ends <= Date.now()
+    const list = JSON.stringify(sent.out) === JSON.stringify(all) && !(over && had.refused) ? sent : this.#next(all), { serial, after, out = {} } = list          // it can be the number that the sign-in refuses
+    const go = asks.filter(who => Object.hasOwn(out, who)), still = go.length ? 'still open' : 'still closed', late = Date.now() - Date.parse(since) > 60_000
+    let paper = over ? undefined : this.#papers.get(key), silent = 'the sign-in does not answer', state = '', at = ''
+    try {
+      if (!paper) this.#papers.set(key, paper = { text: await pave!.order({ serial, after, out, asks, order: go.length ? 'out' : 'in' }), ends: Date.now() + ORDER * 1000 })
+      ;({ state, at } = paper.refused ? { state: 'refused', at: paper.refused } : await this.#send(paper.text))
+    } catch (error) { silent = (error as Error).message }          // Pave, or the key service that signs
+    const when = Number.isNaN(Date.parse(at)) ? now() : new Date(at).toISOString()
+    if (state === 'done' || state === 'nobody') {
+      this.#papers.delete(key); this.#heard = Date.now()
+      keep.setFact('list', JSON.stringify({ ...list, heard: true, shut: { ...(state === 'done' ? Object.fromEntries(go.map(who => [who, when])) : {}), ...list.shut } }))
+      if (state === 'done') return when
     }
-    if (!paper || paper.ends <= Date.now()) this.#papers.set(key, paper = { text: await pave!.order({ serial: list.serial, out, ...(asks.length ? { asks } : {}), order: this.#has(Object.keys(out)) ? 'in' : 'out' }), ends: Date.now() + ORDER * 1000 })
-    this.#heard.tried = true
-    if (!paper.refused) {
-      const { state, at } = await this.#send(paper.text).catch((error: Error) => { silent = error.message; return {} }), when = Number.isNaN(Date.parse(at)) ? now() : new Date(at).toISOString()
-      if (state === 'done' || (state === 'nobody' && asks.length)) {
-        this.#papers.delete(key); this.#heard.at = Date.now()
-        if (!list.heard) keep.setFact('list', JSON.stringify({ ...list, shut: Object.keys(out), at: when, heard: true }))
-        return state === 'done' ? when : undefined
-      }
-      if (state === 'refused') Object.assign(paper, { refused: when, ends: Date.now() + 60_000 })
-    }
-    throw new Waits(`${still}. ${paper.refused ? `The sign-in refused the list at ${time(paper.refused)}, and its log says why. A new one follows` : Date.now() - Date.parse(since) > 60_000 ? `The order waits since ${time(since)}, because ${silent}` : `The order is on its way since ${time(since)}`}`)
+    if (state === 'refused' && !paper!.refused) Object.assign(paper!, { refused: when, ends: Date.now() + 60_000 })
+    // Somebody has to go, and a minute is over. Pave calls Platform for a paper that waits at the sign-in, and for nothing else.
+    if (n && go.length && late && state !== 'waits') this.#db.prepare("INSERT OR IGNORE INTO hurry_steps (n, step) VALUES (?, 'platform')").run(n)
+    if (state === 'nobody' && !go.length) throw new Error(ELSE)
+    throw new Waits(state === 'nobody' ? 'still open. The sign-in has the list, and can\'t shut them yet. Its log says why' : `${still}. ${state === 'refused' ? `The sign-in refused the list at ${time(when)}, and its log says why. A new one follows` : late ? `The order waits since ${time(since)}, because ${silent}` : `The order is on its way since ${time(since)}`}`)
   }
 
   /** The two steps at the sign-in: it has shut them out, and later it has let them in. */
   async #signIn(e: Event, again: boolean): Promise<string> {
     if (!again) {
-      if (!this.#has(e.who)) await this.#tell('still open', e.more.since ?? e.at)
-      const at = time(this.#sent().at)
+      const at = time(this.#closed(e.who) ?? await this.#tell(e.who, e.more.since ?? e.at, e.n))
       return e.what === 'not-me' ? `every sign-in of theirs ended at ${at}` : `closed since ${at}. A pass that they still hold ends by itself within five minutes`
     }
-    const first = this.steps(e.n).find(s => s.step === 'sign-in'), out = this.list(), free = e.who.filter(who => !Object.hasOwn(out, who))
+    const lines = this.#lines(e, await this.around.now()), first = this.steps(e.n).find(s => s.step === 'sign-in'), out = this.list(), free = e.who.filter(who => !Object.hasOwn(out, who))
     if (e.what === 'not-me' && !first?.done) throw new Waits('It follows when every sign-in of theirs has ended')
     if (!free.length) return 'it stays closed, because Security has put them out once more'
-    const lines = this.#lines(e, await this.around.now()), asks = free.filter(who => lines.includes(who)), at = asks.length || this.#moved() ? await this.#tell('still closed', e.what === 'not-me' ? first!.done! : e.ended!, asks) : undefined
+    const asks = free.filter(who => lines.includes(who))
     if (!asks.length) throw new Waits('Security keeps them out no more. It opens with their line in company-org')
-    if (!at) throw new Error(ELSE)
-    return e.what === 'not-me' ? `they can sign in anew since ${time(at)}` : `open since ${time(at)}`
+    const at = time(await this.#tell(asks, e.what === 'not-me' ? first!.done! : e.ended!))
+    return e.what === 'not-me' ? `they can sign in anew since ${at}` : `open since ${at}`
   }
 
-  /** In public it says only that something happened, and where to look. Names and reasons stand behind our sign-in. */
   /** The issue that called somebody says why it is over, and closes. "That was not me" and the image that it blocked share one, and it closes with the second of the two. */
-  async #tellEnd(e: Event): Promise<string> {
-    const { github, address } = this.#o, first = this.steps(e.n).find(s => s.step === 'issue'), found = (says?: string): RegExpExecArray | null => /pavedroads\/([\w.-]+)\/issues\/(\d+)$/.exec(says ?? '')
+  async #tellEnd(e: Event, late: boolean): Promise<string> {
+    const { github, address } = this.#o, first = this.steps(e.n).find(s => s.step === (late ? 'platform' : 'issue')), found = (says?: string): RegExpExecArray | null => /pavedroads\/([\w.-]+)\/issues\/(\d+)$/.exec(says ?? '')
     if (first && !first.done) throw new Error('The first call has not gone out yet')
     const where = found(first?.says) ?? (e.more.because ? found(this.steps(e.more.because).find(s => s.step === 'issue')?.says) : null)
     if (!where) return 'Nobody was called'
-    const how = e.what === 'not-me' ? 'Security has confirmed a passkey of theirs again.' : this.ends(e.n).length > 1 ? 'Two people agreed.' : 'One person agreed, because there is no second real one yet.'
-    const waits = this.open().find(o => e.what === 'not-me' ? o.what === 'block' && o.more.because === e.n : o.what === 'not-me' && o.n === e.more.because), [, repository, number] = where as unknown as [string, string, string]
+    const how = late ? 'The sign-in has done it, or nobody waits for it any more.' : e.what === 'not-me' ? 'Security has confirmed a passkey of theirs again.' : this.ends(e.n).length > 1 ? 'Two people agreed.' : 'One person agreed, because there is no second real one yet.'
+    const waits = late ? undefined : this.open().find(o => e.what === 'not-me' ? o.what === 'block' && o.more.because === e.n : o.what === 'not-me' && o.n === e.more.because), [, repository, number] = where as unknown as [string, string, string]
     const left = !waits ? '' : waits.what === 'block' ? ` One thing is left: the image that came in with that yes stays blocked until two people take the block away. ${address}/hurry/${waits.n}` : ' One thing is left: their passkeys count for nothing until Security has confirmed one.'
     await github.send('POST', repository, `issues/${number}/comments`, { body: `${e.what === 'block' && e.more.because ? 'The block of the image' : 'This'} is over since ${new Date().toISOString().slice(11, 16)} UTC. ${how}${left}` }, ISSUES)
     if (!waits) await github.send('PATCH', repository, `issues/${number}`, { state: 'closed', state_reason: 'completed' }, ISSUES)
     return waits ? 'The issue says so, and stays open for what is left' : 'The issue says so, and is closed'
   }
 
-  issue(e: Event, company: Company): { repository: string, title: string, body: string, assignees: string[] } {
-    const { address, site = 'https://pavedroads.dev' } = this.#o, security = (company.teams.get('security')?.members ?? []).filter(m => !m.away && m.role === 'security').map(m => m.name)
+  /** In public it says only that something happened, and where to look. Names and reasons stand behind our sign-in. `late`: this one calls Platform, because the sign-in is too slow with it. */
+  issue(e: Event, company: Company, late = false): { repository: string, title: string, body: string, assignees: string[], mark: string } {
+    const { address, site = 'https://pavedroads.dev' } = this.#o, of = (team: string): string[] => (company.teams.get(team)?.members ?? []).filter(m => !m.away && m.role === team).map(m => m.name), security = of('security')
     const blocked = e.what === 'block' ? company.apps.get(e.more.app ?? '') : undefined, team = e.what === 'block' ? blocked?.team : e.more.team, lead = company.teams.get(team ?? '')?.lead, leads = (e.more.leads ?? []).filter(name => ![...company.teams.values()].some(t => t.members.some(m => m.name === name && m.away)))
     // Whoever answers for an agent is called for it, and Security beside them.
-    const tell = e.what === 'agent' && leads.length ? [...new Set([...leads, ...security])] : e.what === 'not-me' || !lead ? [...security, ...company.owners] : [lead]
+    const tell = late ? [...of('platform'), ...company.owners] : e.what === 'agent' && leads.length ? [...new Set([...leads, ...security])] : e.what === 'not-me' || !lead ? [...security, ...company.owners] : [lead]
     // A rehearsal calls no real person at night.
     const real = e.standIn ? [] : [...new Set(tell.flatMap(p => [...company.accounts].filter(([, person]) => person === p).map(([account]) => account)))], named = tell.filter(p => !company.accounts.has(p)).map(full)
     const { app, version } = e.more, all = e.about === 'all', ends = 'When all is well again, two people'
     // What happened, and what whoever is called does now. Why, and to whom, stands behind our sign-in only.
-    const [title, says, now, page] = ({
+    const [title, says, now, page] = late ? ['The sign-in does not do what Security asked for', 'Somebody who has to go in a hurry can still sign in, and more than a minute is over.', 'Do not wait. Close their sign-in by hand, with the line on that page. Then read the log of people, the program beside the sign-in.', WIKI] : ({
       out: ['Somebody was put out', `Security put somebody${e.more.team ? ' of your team' : ''} out, in a hurry. Their sign-in closes, and their yeses are asked again.`, `Talk to them, by voice. See which work of theirs waits, and who takes it over. ${ends} let them in, on the same page.`, 'do/my-key-is-gone'],
       block: ['An image was blocked', app ? `Security blocked the image of ${quiet(`${app} ${version}`)}, in a hurry. It starts nowhere any more. What runs goes on until it has to start again.` : 'Security blocked an image, in a hurry. No app of ours names it now.', `${app ? 'Bring out a version with another image, or go back to one. ' : ''}${ends} take the block away, on the same page.`, app ? 'do/go-back-a-version' : 'rules/sec-01'],
       agent: [all ? 'All agents were paused' : `The agent ${e.about} was paused`, all ? 'One person paused every agent, in a hurry. None of them takes another step, and what they were doing has ended.' : 'One person paused it, in a hurry. It takes no other step, and what it was doing has ended.', `Read why, and talk to whoever did it. ${ends} let ${all ? 'them' : 'it'} go on, on the same page.`, 'understand/agents'],
       'not-me': ['Alarm: something for Security', 'Somebody says that a yes with their name was not theirs. Please look at once.', 'Call them, by voice. Read what came in with that yes. When you know that it is them again, confirm a passkey of theirs. That ends this.', 'do/that-was-not-me'],
     } as const)[e.what]
+    const mark = `<!-- in a hurry ${e.n} ${late ? `platform ${e.more.since ?? e.at}` : e.at} -->`
     return {
-      repository: { out: 'company-org', block: blocked?.repository ?? 'security-guardrails', agent: 'platform-agents', 'not-me': 'security-guardrails' }[e.what], title: `${title}${e.standIn ? ' (rehearsal)' : ''}`, assignees: real,
-      body: `${says} Who and why is told behind our sign-in only: ${address}/hurry/${e.n}\n\n**What to do now:** ${now} More: ${site}/${page}/\n\nFor: ${inPublic([...named, ...real.map(a => `@${a}`)], tell.filter(p => isInvented(company, p)).map(full), n => list(n, 'and')) || 'Security'}. It closes by itself when it is over.\n\n<!-- in a hurry ${e.n} ${e.at} -->`,
+      repository: late ? 'platform-clusters' : { out: 'company-org', block: blocked?.repository ?? 'security-guardrails', agent: 'platform-agents', 'not-me': 'security-guardrails' }[e.what], title: `${title}${e.standIn ? ' (rehearsal)' : ''}`, assignees: real, mark,
+      body: `${says} Who and why is told behind our sign-in only: ${address}/hurry/${e.n}\n\n**What to do now:** ${now} More: ${late ? page : `${site}/${page}/`}\n\nFor: ${inPublic([...named, ...real.map(a => `@${a}`)], tell.filter(p => isInvented(company, p)).map(full), n => list(n, 'and')) || (late ? 'Platform' : 'Security')}. It closes by itself when it is over.\n\n${mark}`,
     }
   }
 }
@@ -500,8 +542,8 @@ export const ENDS: Record<'out' | 'block' | 'agent', (e: Event) => string> = { o
 /** The name is of that day. The number says for good who it is. */
 export const exactly = (about: string, more: More): string => more.accounts?.length ? `${about}, ${numbered(more.who!)}` : about
 const numbered = (who: string[]): string => who.some(isNumber) ? `number ${list(who.filter(isNumber), 'and')} on GitHub` : 'no number on GitHub yet'
-/** Older ones have no `who`. Then their numbers of that day count, and the names where there was none. */
-const event = (row: any): Event => { const more: any = JSON.parse(row.more); return ({ n: row.n, what: row.what, about: row.about, who: more.who ?? (more.accounts?.length ? more.accounts.map((account: string, i: number) => String(more.numbers?.[i] || account)) : [row.about]), more, by: row.by, standIn: row.stand_in === 1, reason: row.reason, at: row.at, ...(row.record ? { record: row.record } : {}), ...(row.ended ? { ended: row.ended } : {}) }) }
+/** Older ones have no `who` until `#history` has read more. Then their numbers of that day count, and the names where there was none. */
+const event = (row: any): Event => { const more: any = JSON.parse(row.more); return ({ n: row.n, what: row.what, about: row.about, who: more.who ?? (more.accounts?.length ? more.accounts.map((account: string, i: number) => String(more.numbers?.[i] || REAL + account)) : [row.about]), more, by: row.by, standIn: row.stand_in === 1, reason: row.reason, at: row.at, ...(row.record ? { record: row.record } : {}), ...(row.ended ? { ended: row.ended } : {}) }) }
 
 /** One line more, or one line less, and it is about this image. */
 function onlyLine(file: { before?: string, after?: string }, image: string, gone: boolean): boolean {

@@ -26,7 +26,9 @@ export type Wanted = {
   branch?: string                 // of which branch: main, or refs/pull/41/merge
 }
 export type Statement = { predicate: any; signer: string; repository: string; commit: string; branch: string; run: string; trigger: string; at: string }
-export type Checker = (image: Pick<Document, 'digest' | 'bytes'>, bundles: unknown[], wanted: Wanted) => Promise<Statement>
+/** What was signed: a document that we hold, or a file on our disk that is too large to hold. */
+export type Signed = Pick<Document, 'digest' | 'bytes'> | { digest: string; file: string }
+export type Checker = (image: Signed, bundles: unknown[], wanted: Wanted) => Promise<Statement>
 
 /** There is no proof that counts. The message says which one is missing. */
 export class NoProof extends Error {
@@ -45,26 +47,28 @@ const typeOf = (bundle: any): string | undefined => {
 /** Checks with the command `gh`. It gets no sign-in, no settings and nothing else from us but these files. */
 export function proofChecker({ trust, gh = 'gh', owner = US }: { trust: string; gh?: string; owner?: typeof US }): Checker {
   return async (image, bundles, wanted) => {
-    if (!isDigest(image.digest) || sha256(image.bytes) !== image.digest) throw new NoProof('This is not the image that its digest names')
+    if (!isDigest(image.digest) || ('bytes' in image && sha256(image.bytes) !== image.digest)) throw new NoProof('This is not the image that its digest names')
     const missing = `There is no ${NAMES[wanted.type] ?? wanted.type} that counts for this image`
     const right = bundles.filter(bundle => typeOf(bundle) === wanted.type).slice(-MOST)
     if (right.length === 0 || wanted.signers.length === 0) throw new NoProof(missing)
     const folder = await mkdtemp(join(tmpdir(), 'proof-'))
     try {
-      const at = (name: string) => join(folder, name)
-      await writeFile(at('manifest.json'), image.bytes)
+      const at = (name: string) => join(folder, name), what = 'file' in image ? image.file : at('manifest.json')
+      if ('bytes' in image) await writeFile(what, image.bytes)
       await writeFile(at('trust.jsonl'), `${JSON.stringify(JSON.parse(await readFile(trust, 'utf8')))}\n`)      // the command wants one whole line
       const signers = wanted.signers.map(name => name.replace(/[^\w/:-]/g, '\\$&')).join('|')
       let why = ''
       for (const bundle of right) {
         await writeFile(at('bundle.json'), JSON.stringify(bundle))
         const said = await run(gh, folder, [
-          'attestation', 'verify', at('manifest.json'), '--bundle', at('bundle.json'), '--custom-trusted-root', at('trust.jsonl'), '--deny-self-hosted-runners', '--format', 'json',
+          'attestation', 'verify', what, '--bundle', at('bundle.json'), '--custom-trusted-root', at('trust.jsonl'), '--deny-self-hosted-runners', '--format', 'json',
           '--predicate-type', wanted.type, '--cert-identity-regex', `^(${signers})$`,
           ...(wanted.repository ? ['--repo', `${owner.name}/${wanted.repository}`] : ['--owner', owner.name]), ...(wanted.branch ? ['--source-ref', wanted.branch.startsWith('refs/') ? wanted.branch : `refs/heads/${wanted.branch}`] : []),
         ])
         if ('no' in said) { why = said.no; continue }
         const { statement, signature: { certificate: c }, verifiedTimestamps: [first] } = said.yes[0].verificationResult
+        // The command counts the digest of a file itself, and says yes to that one. It has to be the one that we were asked about.
+        if (!statement.subject.some(({ digest }: any) => `sha256:${digest.sha256}` === image.digest)) { why = 'signed for another file'; continue }
         if (c.sourceRepositoryOwnerIdentifier !== owner.number) { why = `signed for another ${owner.name}`; continue }
         if (wanted.number !== undefined && c.sourceRepositoryIdentifier !== wanted.number) { why = `signed in another repository with the name ${wanted.repository}`; continue }
         return {
