@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { describe, test } from 'node:test'
 import type { Pave } from '../calls.ts'
 import type { Seen } from '../desk.ts'
+import { Hurry } from '../hurry.ts'
 import type { Visit } from '../rehearse.ts'
 import type { StandInKey } from '../stand-in-key.ts'
 import { IMAGE, PAVE, begin, cell, played } from './begin.ts'
@@ -10,7 +12,7 @@ import { OLDER, files, older, teamText } from './people.ts'
 const OTHER = `sha256:${'b'.repeat(64)}`
 /** One approval service, a Pave that only listens, and an image that the clusters run. */
 async function hour(t: any, org: Record<string, string> = {}) {
-  const heard: any[] = [], permits: string[] = [], it = { silent: false, old: false, records: [] as any[], went: (paper: any): object => ({ state: 'done', at: new Date().toISOString() }) }
+  const heard: any[] = [], permits: string[] = [], it = { silent: false, old: false, unsigned: false, records: [] as any[], went: (paper: any): object => ({ state: 'done', at: new Date().toISOString() }) }
   let papers = 0
   const mine = () => heard.filter(h => h.to === 'pave')
   const pave: Pave = {
@@ -21,10 +23,11 @@ async function hour(t: any, org: Record<string, string> = {}) {
       if (path.startsWith('/v1/approval/records')) return Response.json([...mine().map((h, i) => ({ record: `R-${2001 + i}`, asked: { person: h.by, at: '2026-12-25T10:00:00Z' } })), { record: 'R-1500', asked: { person: 'another-owner', at: '2026-12-25T10:00:00Z' } }, ...it.records])
       return Response.json({})
     },
-    order: async list => JSON.stringify({ to: 'people', ...list, paper: ++papers }), hurry: async order => JSON.stringify({ to: 'pave', ...order }),
+    order: async list => { if (it.unsigned) throw new Error('the key service answers 503'); return JSON.stringify({ to: 'people', ...list, paper: ++papers }) }, hurry: async order => JSON.stringify({ to: 'pave', ...order }),
   }
   const s = await begin(t, played(org), { pave, production: () => ({ look: async () => [], own: async () => [], back: async () => undefined, permit: async (seen: Seen) => { permits.push(seen.request.cell!.image); return 'a permit' }, answer: async () => ({}), practice: async () => false }) })
   s.github.repo(org['repositories.yaml'] === OLDER ? older('product-api-payments')[1] : 'product-api-payments')
+  s.github.repo('platform-clusters')
   s.github.repo('platform-agents', { 'upkeep/agent.yaml': 'name: upkeep\nlevels: {versions: {checkout: 2}}\n' })
   s.github.push('platform-deployments', 'main', PAVE, { 'apps/payments/production.yaml': cell('production', { app: 'payments', version: 'v2.0.0', image: `"${OTHER}"` }), 'apps/payments/staging.yaml': cell('staging', { app: 'payments', version: 'v2.0.0', image: `"${OTHER}"` }) })
   /** Pave asks to put this image of refunds live. */
@@ -40,20 +43,21 @@ async function hour(t: any, org: Record<string, string> = {}) {
     const done = await v.ask('POST', `${path}/do`, { reason, key: k.answer(JSON.parse(asked.text)) })
     return { status: done.status, ...JSON.parse(done.text) }
   }
-  const as = async (name: string) => { const v = await s.visitor(name), k = s.key(name); return { v, touch: (path: string, reason?: string) => touch(v, k, path, reason), yes: (id: string) => v.yes(id, k), page: async (path: string) => (await v.ask('GET', path)).text } }
+  const as = async (name: string, seed?: string) => { const v = await s.visitor(name), k = s.key(name, seed); return { v, touch: (path: string, reason?: string) => touch(v, k, path, reason), yes: (id: string) => v.yes(id, k), page: async (path: string) => (await v.ask('GET', path)).text } }
   const issues = (repository: string): any[] => s.github.repos.get(repository)!.issues
   /** Five minutes later: whatever failed is tried again. */
   const later = async (): Promise<void> => { s.approval.keep.db.exec('UPDATE hurry_steps SET next = NULL'); await s.approval.round() }
-  /** Each paper for the sign-in, once, however often Pave got it: who is out by it, and whom it asks about. */
-  const lists = (): string[] => [...new Map(heard.filter(h => h.to === 'people').map(h => [h.paper, `out: ${Object.keys(h.out).join(', ') || 'nobody'}${h.asks ? `, and ${h.asks.join(', ')} can come in?` : ''}`])).values()]
+  /** Each paper for the sign-in, once, however often Pave got it: who is out by it, and who has to be able to come in. */
+  const back = (paper: any): string[] => paper.asks.filter((who: string) => !Object.hasOwn(paper.out, who))
+  const lists = (): string[] => [...new Map(heard.filter(h => h.to === 'people').map(h => [h.paper, `out: ${Object.keys(h.out).join(', ') || 'nobody'}${back(h).length ? `, and ${back(h).join(', ')} can come in?` : ''}`])).values()]
   await s.approval.round()
   assert.deepEqual(lists(), ['out: nobody'], 'the sign-in hears the list when this service begins')
   heard.length = 0; papers = 0
-  return { ...s, it, later, heard, lists, permits, release, person: as, issues, papers: (to: string) => heard.filter(h => h.to === to).map(h => h.order), check: (id: string, head: string) => s.github.check(id.split('/')[0]!, head) }
+  return { ...s, it, pave, later, heard, lists, back, permits, release, person: as, issues, papers: (to: string) => heard.filter(h => h.to === to).map(h => h.order), check: (id: string, head: string) => s.github.check(id.split('/')[0]!, head) }
 }
 /** Two owners with passkeys of their own, as real people. */
-async function owners(s: Awaited<ReturnType<typeof hour>>, names = ['an-owner', 'another-owner']): Promise<void> {
-  for (const name of names) { const v = await s.visitor(name), k = s.key(name); await v.ask('POST', '/keys/add', k.register(JSON.parse((await v.ask('POST', '/keys/ask', {})).text))); const { id } = s.approval.passkeys.waiting()[0]!; s.approval.passkeys.confirm(id, { account: 'the console', what: s.approval.passkeys.confirmText(id) }) }
+async function owners(s: Awaited<ReturnType<typeof hour>>, names = ['an-owner', 'another-owner'], seed?: string): Promise<void> {
+  for (const name of names) { const v = await s.visitor(name), k = s.key(name, seed); await v.ask('POST', '/keys/add', k.register(JSON.parse((await v.ask('POST', '/keys/ask', {})).text))); const { id } = s.approval.passkeys.waiting().findLast(k => k.account === name)!; s.approval.passkeys.confirm(id, { account: 'the console', what: s.approval.passkeys.confirmText(id) }) }
   s.approval.around.forget()
 }
 const TWO = { 'strong-accounts.yaml': 'github: {platform: an-owner, security: another-owner}\n' }
@@ -213,7 +217,7 @@ describe('Going back and stopping wait for nobody', () => {
     const alarm = s.issues('security-guardrails').find(i => i.labels.some((l: any) => l.name === 'alarm'))
     assert.deepEqual([status, alarm.title, [...alarm.assignees].sort(), s.approval.passkeys.keysOf('an-owner').length], [200, 'Alarm: something for Security', ['an-owner', 'another-owner', 'owners-second'], 0], 'every account of theirs')
     assert.match(alarm.body, /@another-owner/)
-    assert.deepEqual(s.lists(), ['out: 11', 'out: nobody, and 11 can come in?'])
+    assert.deepEqual(s.lists(), ['out: 11, 13', 'out: nobody, and 11, 13 can come in?'], 'and it counts for every account of theirs')
   })
   test('an issue of somebody else with our mark in it is not ours: whoever has to look is called all the same', async t => {
     const s = await hour(t, TWO)
@@ -286,6 +290,16 @@ describe('Going back and stopping wait for nobody', () => {
     const s = await hour(t), tries: [string, string, RegExp][] = [['sofia-marques', 'owen-price', /^No\. Only Security puts somebody out\. Ask Amara or Daniel\./], ['tom-okafor', 'owen-price', /Only Security/], ['amara-mensah', 'amara-mensah', /You can't put yourself out/], ['amara-mensah', 'an-owner', /You are played in a rehearsal/], ['amara-mensah', 'nobody-here', /Nobody and nothing here has this name/]]
     for (const [who, whom, why] of tries) assert.match((await (await s.person(who)).touch(`/hurry/out/${whom}`)).say, why)
     assert.deepEqual([s.heard.length, s.approval.hurry.open().length], [0, 0])
+  })
+  test('the form for a name takes it as GitHub writes it, with capital letters too', () => {
+    const script = readFileSync(new URL('../hurry.js', import.meta.url), 'utf8').replace(/^import .*$/m, ''), said: string[] = []
+    const typed = (what: string, value: string): string => {
+      let submit: any; const form = { dataset: { what }, addEventListener: (_: string, on: any) => { submit = on } }, found: Record<string, object> = { '.other': form, '#other': { value } }
+      new Function('document', 'location', 'tell', script)({ querySelector: (one: string) => found[one] }, { assign: (to: string) => said.push(to) }, (one: string) => said.push(one))
+      submit({ preventDefault() {}, currentTarget: form }); return said.pop()!
+    }
+    assert.deepEqual([typed('out', ' A-Reader '), typed('agent', 'upkeep'), typed('block', `refunds@${IMAGE}`)], ['/hurry/out/a-reader', '/hurry/agent/upkeep', `/hurry/block/${IMAGE.slice(7)}`])
+    assert.match(typed('out', 'two words'), /^Nobody and nothing is called like that\./)
   })
   test('Security blocks an image alone, and taking the block away takes two', async t => {
     const s = await hour(t), amara = await s.person('amara-mensah'), path = `/hurry/block/${'b'.repeat(64)}`
@@ -402,11 +416,11 @@ describe('What works while Pave is down', () => {
     const s = await hour(t), amara = await s.person('amara-mensah')
     s.it.silent = true
     const { to } = await amara.touch('/hurry/out/owen-price')
-    await amara.touch(to!); await (await s.person('daniel-cho')).touch(to!)
+    await amara.touch(to!); await (await s.person('daniel-cho')).touch(to!); await s.approval.hurry.round()
+    assert.match(await amara.page(to!), /Sign-in: It was over before the sign-in had done it/, 'at once, however long that step had to wait')
     s.it.silent = false
     await s.later(); await s.later()
     assert.deepEqual([s.papers('pave'), s.lists()], [[], ['out: nobody, and owen-price can come in?']])
-    assert.match(await amara.page(to!), /Sign-in: It was over before the sign-in had done it/)
   })
   test('GitHub is silent from the first touch until it is over: nobody is called late, and nothing is said that did not happen', async t => {
     const s = await hour(t), amara = await s.person('amara-mensah')
@@ -480,6 +494,69 @@ describe('The page says how far the sign-in is, and never more than is true', ()
     wait(61); await s.later()
     assert.deepEqual(people(s), [['out', 1], ['out', 2]])
   })
+  test('the sign-in has the list and can not shut them: the page never says closed, and names the line by hand', async t => {
+    const s = await hour(t), amara = await s.person('amara-mensah')
+    s.it.went = () => ({ state: 'nobody' })
+    const { to } = await amara.touch('/hurry/out/owen-price'); await s.later()
+    assert.match(plain(await amara.page(to!)), /their sign-in is still open .*Waits Sign-in: still open\. The sign-in has the list, and can't shut them yet\. Its log says why .*Do this now .*main\.ts out owen-price amara-mensah/)
+    const { next } = s.approval.keep.db.prepare("SELECT next FROM hurry_steps WHERE step = 'sign-in'").get() as { next: string }
+    assert.ok(Date.parse(next) - Date.now() < 15_000, 'and each round asks again')
+    s.it.went = () => ({ state: 'done', at: '2026-12-25T05:41:07.000Z' }); await s.later()
+    assert.match(plain(await amara.page(to!)), /Done Sign-in: closed since 05:41 UTC/)
+  })
+  for (const [why, begins] of Object.entries({ 'the sign-in refuses the list': it => { it.went = () => ({ state: 'refused' }) }, 'the sign-in can not shut them': it => { it.went = () => ({ state: 'nobody' }) }, 'Pave is silent': it => { it.silent = true }, 'nothing here signs a paper': it => { it.unsigned = true } } as Record<string, (it: Awaited<ReturnType<typeof hour>>['it']) => void>))
+    test(`somebody who has to go is still in after a minute, and Pave calls nobody: this service calls Platform (${why})`, async t => {
+      const s = await hour(t), amara = await s.person('amara-mensah'), wait = clock(t), calls = (): any[] => s.issues('platform-clusters')
+      begins(s.it)
+      const { to } = await amara.touch('/hurry/out/owen-price'); await s.later()
+      assert.equal(calls().length, 0, 'a minute is not over')
+      for (let n = 0; n < 3; n++) { wait(61); await s.later(); await s.later() }
+      assert.deepEqual(calls().map(i => [i.title, i.state, i.assignees]), [['The sign-in does not do what Security asked for (rehearsal)', 'open', []]], 'once, and a rehearsal calls no real person')
+      assert.match(calls()[0].body, /Do not wait\. Close their sign-in by hand, with the line on that page\.[\s\S]*For: Tom Okafor, Elin Berg and Mateo Ruiz \(all invented, the owner reads this\)\./)
+      assert.doesNotMatch(calls()[0].title + calls()[0].body, /owen|laptop/i)
+      assert.match(plain(await amara.page(to!)), /Done Platform: An issue calls Platform, because this takes too long/)
+      Object.assign(s.it, { silent: false, unsigned: false, went: () => ({ state: 'done' }) }); wait(61); await s.later(); await s.later()
+      assert.deepEqual([calls().map(i => i.state), calls()[0].said.at(-1).replace(/\d\d:\d\d/, '')], [['closed'], 'This is over since  UTC. The sign-in has done it, or nobody waits for it any more.'])
+    })
+  test('the order waits at the sign-in: Pave calls Platform for that itself, and this service calls nobody', async t => {
+    const s = await hour(t), amara = await s.person('amara-mensah'), wait = clock(t)
+    s.it.went = () => ({ state: 'waits' }); await amara.touch('/hurry/out/owen-price'); wait(90); await s.later(); await s.later()
+    assert.equal(s.issues('platform-clusters').length, 0)
+  })
+  for (const end of ['the sign-in has done it', 'they are in again']) test(`${end} before anybody was called: then nobody is`, async t => {
+    const s = await hour(t), amara = await s.person('amara-mensah'), wait = clock(t); await s.person('daniel-cho')
+    s.it.went = () => ({ state: 'refused' }); s.github.down = true
+    const { to } = await amara.touch('/hurry/out/owen-price'); await s.approval.hurry.round(); wait(61); await s.approval.hurry.round()
+    assert.match(plain(await amara.page(to!)), /Waits Platform: /)
+    if (end === 'they are in again') { await amara.touch(to!); await (await s.person('daniel-cho')).touch(to!); await s.approval.hurry.round() }
+    s.it.went = () => ({ state: 'done' }); wait(61); await s.approval.hurry.round(); s.github.down = false; wait(301); await s.later(); await s.later()
+    assert.match(plain(await amara.page(to!)), /Done Platform: It was over before this went out .*Done Platform again: Nothing had gone out/)
+    assert.equal(s.issues('platform-clusters').length, 0)
+  })
+  test('each change has a number of its own, and so has each start: a list names those before it, so the sign-in sees when this service has forgotten something', async t => {
+    const s = await hour(t), wait = clock(t), amara = await s.person('amara-mensah'), { keep, passkeys, github, around, desk } = s.approval, papers = (): any[] => s.heard.filter(h => h.to === 'people')
+    const again = async (): Promise<any> => { wait(5); const hurry = Object.assign(new Hurry({ keep, passkeys, github, address: 'http://approval.test', pave: s.pave, log: () => {} }), { around, desk }); await hurry.round(); return papers().at(-1) }
+    await amara.touch('/hurry/out/owen-price'); await s.approval.round(); const [first] = papers(), copy = keep.fact('list')!
+    wait(5); await amara.touch('/hurry/out/ben-whitfield'); await s.approval.round(); const second = papers().at(-1)
+    assert.deepEqual([second.serial > first.serial, second.after], [true, [first.serial]])
+    // Nobody hears the next two. Each of them can have arrived all the same.
+    s.it.silent = true; wait(5); await amara.touch('/hurry/out/chloe-dubois'); await s.approval.round(); s.it.silent = false
+    const third = await again()
+    assert.deepEqual([third.after.length, third.after[0], third.after.at(-1) < third.serial], [2, second.serial, true])
+    // It comes back from a copy of its memory. The clock goes on, and the lists of the lost time stand nowhere.
+    keep.setFact('list', copy); const fourth = await again()
+    assert.deepEqual([fourth.serial > third.serial, ...[first, second, third].map(list => fourth.after.includes(list.serial))], [true, true, false, false])
+    keep.dropFact('list'); const fifth = await again()
+    assert.deepEqual([fifth.serial > fourth.serial, ...[first, second, third, fourth].map(list => fifth.after.includes(list.serial))], [true, false, false, false, false])
+    // For a month nobody heard anything, and a paper is no book. The last one that the sign-in had for sure stays in it.
+    keep.setFact('list', JSON.stringify({ serial: 3000, after: Array.from({ length: 2000 }, (_, i) => i + 7), shut: {} })); const { after } = await again()
+    assert.deepEqual([after.length, after[0], after.includes(3000)], [1000, 7, true])
+  })
+  test('the sign-in refuses a list because of its number: the next one has another', async t => {
+    const s = await hour(t), amara = await s.person('amara-mensah'), wait = clock(t); s.it.went = () => ({ state: 'refused' })
+    await amara.touch('/hurry/out/owen-price'); await s.later(); wait(61); await s.later()
+    const [one, two] = s.heard.filter(h => h.to === 'people'); assert.ok(two.serial > one.serial)
+  })
   test('that was not me: they are asked for again when every sign-in of theirs has ended, and not before', async t => {
     const s = await hour(t), sofia = await s.person('sofia-marques')
     s.it.went = () => ({ state: 'waits' })
@@ -487,7 +564,7 @@ describe('The page says how far the sign-in is, and never more than is true', ()
     await s.later()
     assert.deepEqual(s.lists(), ['out: sofia-marques'])
     assert.match(plain(await sofia.page(to)), /Waits Sign-in: still open\. The order is on its way since .*Waits Sign-in again: It follows when every sign-in of theirs has ended/)
-    s.it.went = paper => ({ state: paper.asks ? 'waits' : 'done', at: '2026-12-25T05:42:00.000Z' })
+    s.it.went = paper => ({ state: s.back(paper).length ? 'waits' : 'done', at: '2026-12-25T05:42:00.000Z' })
     await s.later()
     assert.match(plain(await sofia.page(to)), /Done Sign-in: every sign-in of theirs ended at 05:42 UTC Waits Sign-in again: still closed\. The order is on its way/)
     s.it.went = () => ({ state: 'done', at: '2026-12-25T05:43:00.000Z' })
@@ -542,7 +619,7 @@ describe('The page says how far the sign-in is, and never more than is true', ()
     await two.yes(back.id); await s.approval.round()
     assert.equal(s.github.check('company-org', back.head).conclusion, 'success')
     // The line stands there, and something else keeps the account shut. The sign-in says so, and nobody reads that it is open.
-    s.it.went = paper => ({ state: paper.asks ? 'nobody' : 'done', at: '2026-12-25T06:10:00.000Z' })
+    s.it.went = paper => ({ state: s.back(paper).length ? 'nobody' : 'done', at: '2026-12-25T06:10:00.000Z' })
     await merge(back.id); await s.later()
     assert.match(plain(await one.page(to!)), /^ ?a-reader may come in again, and is not in yet .*Waits Sign-in again: not open yet, and nothing here keeps them out\. .*Done Their line: it stands in company-org again/)
     s.it.went = () => ({ state: 'done', at: '2026-12-25T06:12:00.000Z' }); await s.later()
@@ -556,7 +633,7 @@ describe('Whoever is out is out by the number of their account', () => {
   const ACCOUNTS = 'an-owner: 11\nanother-owner: 12\n', org = (name: string, more = '') => ({ 'accounts.yaml': `${ACCOUNTS}${name}: 14\n${more}`, 'teams/checkout.yaml': teamText('checkout', m => m.replace('leila-haddad: engineer', `leila-haddad: {role: engineer, playedBy: ${name}}`)) })
   const files = (accounts: string) => ({ 'accounts.yaml': ACCOUNTS + accounts, 'teams/checkout.yaml': teamText('checkout') })
   /** A real Security of three, who all have a passkey. One of them has the number 14. */
-  const three = (name: string) => ({ 'accounts.yaml': `${ACCOUNTS}sec-one: 13\n${name}: 14\nsec-two: 15\na-stranger: 66\n`, 'teams/security.yaml': `apiVersion: pavedroads.dev/v1\nkind: Team\nname: security\npurpose: A team of the tests\nlead: sec-one\nbuddy: platform\nbudget: £400 a month\nmembers: {sec-one: security, ${name}: security, sec-two: security}\n` })
+  const three = (name: string, more = '', third = 'sec-two') => ({ 'accounts.yaml': `${ACCOUNTS}sec-one: 13\n${name}: 14\n${third}: 15\na-stranger: 66\n${more}`, 'teams/security.yaml': `apiVersion: pavedroads.dev/v1\nkind: Team\nname: security\npurpose: A team of the tests\nlead: sec-one\nbuddy: platform\nbudget: £400 a month\nmembers: {sec-one: security, ${name}: security, ${third}: security}\n` })
   const begun = async (t: any, tree: Record<string, string>, ...names: string[]): Promise<Hour> => { const s = await hour(t, { ...TWO, ...tree }); await owners(s, ['an-owner', 'another-owner', ...names]); return s }
   /** Somebody of Security takes a change into company-org, and it is merged. */
   const merge = async (s: Hour, tree: Record<string, string>, ...yes: string[]): Promise<void> => {
@@ -567,7 +644,14 @@ describe('Whoever is out is out by the number of their account', () => {
     s.github.merge('company-org', Number(line.id.split('/')[1])); s.approval.around.forget(); await s.later()
   }
   const door = async (s: Hour, ...names: string[]): Promise<string> => { const all = []; for (const name of names) all.push(`${name} ${(await (await s.visitor(name)).ask('GET', '/')).status === 200 ? 'in' : 'out'}`); return all.join(', ') }
-  const last = (s: Hour): string => s.lists().at(-1)!
+  const last = (s: Hour): string => s.lists().at(-1)!, plainly = async (s: Hour, path: string, name = 'an-owner'): Promise<string> => (await (await s.person(name)).page(path)).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
+  /** What an older program kept, before we wrote numbers down: two hours ago somebody wrote company-org, and an hour ago Security put somebody out. */
+  const older = async (s: Hour, more: string): Promise<void> => {
+    const { keep, around } = s.approval
+    for (const c of s.github.repos.get('company-org')!.commits.values() as Iterable<any>) c.date = new Date(Date.now() - 7_200_000).toISOString()
+    keep.db.exec(`UPDATE hurry SET more = '${more}', at = '${new Date(Date.now() - 3_600_000).toISOString()}'`); keep.db.exec('DELETE FROM hurry_names; DELETE FROM hurry_words'); keep.dropFact('names read'); keep.dropFact('list')
+    around.forget(); await s.later(); await s.later()
+  }
 
   test('another name on GitHub lets nobody in again. Two people do, and then it is the new name that comes in', async t => {
     const s = await begun(t, org('a-reader')), one = await s.person('an-owner'), two = await s.person('another-owner'), { to } = await one.touch('/hurry/out/a-reader')
@@ -592,7 +676,7 @@ describe('Whoever is out is out by the number of their account', () => {
   })
   test('that was not me, a new name, and Security puts the new name out while the sign-in is silent: no list opens it', async t => {
     const s = await begun(t, org('a-reader'))
-    s.it.went = paper => ({ state: paper.asks ? 'waits' : 'done' })
+    s.it.went = paper => ({ state: s.back(paper).length ? 'waits' : 'done' })
     await (await s.visitor('a-reader')).ask('POST', '/not-me/key', {}); await s.approval.round()
     s.it.went = () => ({ state: 'waits' }); await merge(s, org('a-new-name'))
     const { to } = await (await s.person('an-owner')).touch('/hurry/out/a-new-name'); await s.later()
@@ -615,7 +699,7 @@ describe('Whoever is out is out by the number of their account', () => {
   })
   test('every account of theirs is out: a second one that comes later, and a number that nobody knew on the day', async t => {
     const s = await begun(t, files('a-reader:\nsomebody-else: 77\n')), one = await s.person('an-owner'), { to } = await one.touch('/hurry/out/a-reader'); await s.approval.round()
-    assert.equal(last(s), 'out: a-reader')
+    assert.equal(last(s), 'out: github.a-reader')
     assert.match(await one.page(to!), /a-reader, no number on GitHub yet/)
     await merge(s, files('a-reader: 14\nsomebody-else: 77\n')); assert.equal(last(s), 'out: 14')
     await merge(s, files('a-reader: 14\nreaders-second: {number: 15, person: a-reader}\nsomebody-else: 77\n')); assert.equal(last(s), 'out: 14, 15')
@@ -639,18 +723,166 @@ describe('Whoever is out is out by the number of their account', () => {
   })
   test('one of a real team has no number yet: whoever is not invented gets it later, and an invented one never does', async t => {
     const s = await begun(t, { ...three('sec-old'), 'accounts.yaml': `${ACCOUNTS}sec-one: 13\nsec-two: 15\n` }, 'sec-one', 'sec-two'), one = await s.person('sec-one')
-    await one.touch('/hurry/out/sec-old'); await one.touch('/hurry/out/owen-price'); await s.approval.round(); assert.equal(last(s), 'out: owen-price, sec-old')
+    await one.touch('/hurry/out/sec-old'); await one.touch('/hurry/out/owen-price'); await s.approval.round(); assert.equal(last(s), 'out: github.sec-old, owen-price')
     await merge(s, { 'accounts.yaml': `${ACCOUNTS}sec-one: 13\nsec-two: 15\nsec-old: 14\n` }, 'sec-one', 'sec-two')
     assert.deepEqual([last(s), await door(s, 'sec-old')], ['out: 14, owen-price', 'sec-old out'])
   })
+  test('somebody without a number has the name of an account that left: whoever they are, the number that comes later is out', async t => {
+    const s = await begun(t, three('sec-old'), 'sec-one', 'sec-two'), accounts = `${ACCOUNTS}sec-one: 13\nsec-two: 15\n`; await merge(s, { 'accounts.yaml': accounts }, 'sec-one', 'sec-two')
+    await (await s.person('sec-one')).touch('/hurry/out/sec-old'); await s.approval.round(); assert.equal(last(s), 'out: 14, github.sec-old')
+    await merge(s, { 'accounts.yaml': `${accounts}sec-old: 66\n` }, 'sec-one', 'sec-two')
+    assert.deepEqual([last(s), await door(s, 'sec-old')], ['out: 14, 66', 'sec-old out'])
+  })
   test('put out before we wrote numbers down: the history of accounts.yaml says who had the name on that day', async t => {
-    const second = 'reading: {number: 15, person: a-reader}\n', s = await begun(t, org('a-reader', second)), { hurry, keep } = s.approval, commits = [...s.github.repos.get('company-org')!.commits.values()] as any[]
-    for (const c of commits) c.date = new Date(Date.now() - 7_200_000).toISOString()
+    const second = 'reading: {number: 15, person: a-reader}\n', s = await begun(t, org('a-reader', second)), early = [...s.github.repos.get('company-org')!.commits.keys()]
     await (await s.person('an-owner')).touch('/hurry/out/a-reader'); await merge(s, files(second)); await merge(s, files(`${second}a-reader: 77\n`))
-    // What an older program kept: a name.
-    keep.db.exec(`UPDATE hurry SET more = '{"name":"a-reader","accounts":["a-reader"]}', at = '${new Date(Date.now() - 3_600_000).toISOString()}'`); keep.db.exec('DELETE FROM hurry_names; DELETE FROM hurry_words'); keep.dropFact('names read'); keep.dropFact('list')
-    s.approval.around.forget(); await s.later(); await s.later()
-    assert.deepEqual([hurry.one(1)!.who, last(s), await door(s, 'reading', 'a-reader')], [['14', '15'], 'out: 14, 15', 'reading out, a-reader in'], 'and 77 has nothing to do with it')
+    const commits = s.github.repos.get('company-org')!.commits, since = [...commits].filter(([sha]) => !early.includes(sha)).map(([, c]) => [c, (c as any).date] as const), read = older(s, '{"name":"a-reader","accounts":["a-reader"]}')
+    for (const [c, date] of since) (c as any).date = date
+    await read
+    assert.deepEqual([s.approval.hurry.one(1)!.who, last(s), await door(s, 'reading', 'a-reader')], [['14', '15'], 'out: 14, 15', 'reading out, a-reader in'], 'and 77 has nothing to do with it')
+    await older(s, '{"name":"a-reader","accounts":["a-reader"],"numbers":[66]}'); assert.deepEqual(s.approval.hurry.one(1)!.who, ['66'], 'a number that stood there on that day counts before every history')
+  })
+  test('a question that nobody asks any more holds back no list', async t => {
+    const s = await begun(t, files('a-reader: 14\nreading: {number: 15, person: a-reader}\n')), wait = clock(t); s.it.went = paper => ({ state: s.back(paper).length ? 'waits' : 'done' })
+    await (await s.visitor('a-reader')).ask('POST', '/not-me/key', {}); await s.approval.round(); assert.equal(last(s), 'out: nobody, and 14, 15 can come in?')
+    s.it.went = () => ({ state: 'done' }); await merge(s, files('a-reader: 14\n')); assert.equal(last(s), 'out: nobody, and 14 can come in?', 'the line of the other one is gone')
+    s.heard.length = 0; wait(3_700); await s.approval.round(); assert.deepEqual(s.lists(), ['out: nobody'], 'the sign-in hears it each hour')
+  })
+  test('two changes follow each other, and this service reads only the second one: the history says whom the word in it means', async t => {
+    const s = await begun(t, files('a-reader: 14\n')), second = 'reading: {number: 15, person: a-reader}\n', one = await s.person('an-owner')
+    s.it.went = () => ({ state: 'waits' }); await (await s.visitor('a-reader')).ask('POST', '/not-me/key', {}); await s.approval.round(); assert.equal(last(s), 'out: 14')
+    for (const [i, accounts] of [`a-reader: 14\n${second}`, `a-new-name: 14\n${second}`].entries()) {
+      s.it.records.push({ record: `R-170${i}`, asked: { person: 'another-owner', at: '2026-12-25T10:00:00Z' } })
+      const line = pull(s, 'company-org', files(accounts), `R-170${i}`); await s.approval.round(); await one.yes(line.id); await s.approval.round(); s.github.merge('company-org', Number(line.id.split('/')[1]))
+    }
+    s.approval.around.forget(); await s.approval.around.now(); await s.approval.hurry.round(); assert.equal(last(s), 'out: 14, 15')
+  })
+  test('back from an older copy of its memory: the history says who had a name since then', async t => {
+    const s = await begun(t, files('a-reader: 14\n')), { keep, passkeys, github, around, desk } = s.approval as any, copy = keep.db.prepare('SELECT * FROM hurry_names').all(), read = keep.fact('names read')
+    await merge(s, files('a-reader: 15\n')); await merge(s, files('somebody-else: 77\n'))
+    keep.setFact('names read', read); keep.db.exec('DELETE FROM hurry_names'); for (const { name, number, since } of copy) keep.db.prepare('INSERT INTO hurry_names VALUES (?, ?, ?)').run(name, number, since)
+    const hurry = Object.assign(new Hurry({ keep, passkeys, github, address: 'http://approval.test', pave: s.pave, log: () => {} }), { around, desk }); await hurry.round()
+    assert.deepEqual((await hurry.choice('out', 'a-reader', 'an-owner', false))!.more.who, ['15'], 'their line is gone, and the copy knows only who had the name before them')
+  })
+  test('the memory of the first version knows less about each account: the service starts on it, and the history says the rest', async t => {
+    const s = await begun(t, files('a-reader: 14\nreading: 15\n')), { keep, passkeys, github, around, desk } = s.approval as any
+    await merge(s, files('a-reader: 14\nreading: {number: 15, person: a-reader}\n'))
+    keep.db.exec("DROP TABLE hurry_words; CREATE TABLE hurry_words (number INTEGER PRIMARY KEY, word TEXT NOT NULL, first TEXT NOT NULL) STRICT; INSERT INTO hurry_words VALUES (14, '', '14'), (15, 'a-reader', '14')")
+    keep.setFact('names read', '2026-12-27T20:35:03.961Z'); keep.setFact('list', '{"serial":1,"out":{},"shut":[],"at":"2026-12-27T20:35:04.166Z"}')
+    const hurry = Object.assign(new Hurry({ keep, passkeys, github, address: 'http://approval.test', pave: s.pave, log: () => {} }), { around, desk }); await hurry.round()
+    assert.deepEqual(keep.db.prepare('SELECT number, word, first, alone FROM hurry_words WHERE number > 12 ORDER BY number').all().map((one: object) => Object.values(one)), [[14, '', '14', 1], [15, 'a-reader', '14', 1]], '15 stood in our list for itself before it got a word')
+    around.forget(); await s.later(); assert.equal(await door(s, 'a-reader', 'reading'), 'a-reader in, reading in', 'and it goes on judging')
+  })
+  test('older rows have only names: a real account gets its number, or github.NAME while nobody knows it. An invented person keeps the name, also when their line has gone', async t => {
+    const s = await begun(t, files('a-reader: 14\nbob: 15\nno-number: {person: no-number}\n')), { keep, hurry, around } = s.approval, one = await s.person('an-owner'); s.it.silent = true
+    for (const name of ['a-reader', 'no-number', 'owen-price']) await one.touch(`/hurry/out/${name}`)
+    await (await s.visitor('bob')).ask('POST', '/not-me/key', {})
+    for (const who of [true, false]) {
+      for (const [i, [name, accounts]] of [['a-reader', ['a-reader']], ['no-number', ['no-number']], ['invented-and-gone', []], ['bob', undefined]].entries()) keep.db.prepare('UPDATE hurry SET about = ?, more = ? WHERE n = ?').run(String(name), JSON.stringify({ name, accounts, ...(who ? { who: [name] } : {}) }), i + 1)
+      keep.dropFact('names read'); around.forget(); await s.later()
+      assert.deepEqual(Object.keys(hurry.list()), ['14', '15', 'github.no-number', 'invented-and-gone'])
+    }
+  })
+  for (const [what, more] of [['the names only', '{"name":"a-reader","accounts":["a-reader"]}'], ['their numbers too', '{"name":"a-reader","accounts":["a-reader"],"numbers":[14]}']] as const) test(`an older row about somebody who is in again, with ${what}: its page goes on saying so`, async t => {
+    const s = await begun(t, org('a-reader')), one = await s.person('an-owner'), { to } = await one.touch('/hurry/out/a-reader'); await s.approval.round()
+    await one.touch(to!); await (await s.person('another-owner')).touch(to!); await s.later(); await s.later(); assert.match(await plainly(s, to!), /a-reader is in again/)
+    await older(s, more)
+    assert.match(await plainly(s, to!), /a-reader is in again a-reader, number 14 on GitHub .*Done Their line: it stands in company-org again/)
+    await one.touch('/hurry/out/a-reader', 'It was them after all'); await s.later(); assert.match(await plainly(s, to!), /a-reader is out once more/)
+  })
+  test('a wrong word beside somebody puts them out with the other one. When it goes they are in again, and Security confirms the passkey that they had', async t => {
+    const s = await begun(t, files('a-reader: 14\nreading: 15\n'), 'reading'), { passkeys } = s.approval, one = await s.person('an-owner'), { to } = await one.touch('/hurry/out/a-reader'); await s.approval.round()
+    await merge(s, files('a-reader: 14\nreading: {number: 15, person: a-reader}\n')); assert.deepEqual([last(s), await door(s, 'reading')], ['out: 14, 15', 'reading out'])
+    await merge(s, files('a-reader: 14\nreading: 15\n')); assert.deepEqual([last(s), await door(s, 'a-reader', 'reading')], ['out: 14', 'a-reader out, reading in'])
+    assert.deepEqual([passkeys.keysOf('reading').length, passkeys.waiting().map(k => k.account)], [0, ['reading']])
+    // The word stood there when Security put somebody out: then the page showed this number, and it stays.
+    await one.touch(to!); await (await s.person('another-owner')).touch(to!); await merge(s, files('a-reader: 14\nreading: {number: 15, person: a-reader}\n')); await one.touch('/hurry/out/a-reader'); await merge(s, files('a-reader: 14\nreading: 15\n'))
+    assert.deepEqual([last(s), await door(s, 'reading')], ['out: 14, 15', 'reading out'])
+  })
+  test('an account joins somebody who is out: its passkey and its yeses count no more, and the page does not say closed before the sign-in has heard of it', async t => {
+    const s = await begun(t, files('a-reader: 14\nreading: 15\n'), 'reading'), { passkeys, keep } = s.approval, { to } = await (await s.person('an-owner')).touch('/hurry/out/a-reader'); await s.approval.round()
+    assert.match(await plainly(s, to!), /Sign-in: closed since/)
+    keep.answered({ request: 'product-api-payments/99', digest: 'd', head: 'h', account: 'reading', standIn: false, answer: 'yes', reason: '' }, 'a text', {})
+    s.it.went = () => ({ state: 'waits' }); await merge(s, files('a-reader: 14\nreading: {number: 15, person: a-reader}\n'))
+    assert.deepEqual([passkeys.keysOf('reading').length, keep.answers('product-api-payments/99', 'd').length], [0, 0])
+    assert.match(await plainly(s, to!), /their sign-in is still open a-reader, number 14 and 15 on GitHub .*Waits Sign-in: still open/)
+    s.it.went = () => ({ state: 'done' }); await s.later(); assert.match(await plainly(s, to!), /Sign-in: closed since/)
+  })
+  test('an account joins long after that day, and the sign-in does not shut it: the minute begins then, and Platform is called once more', async t => {
+    const s = await begun(t, files('a-reader: 14\nreading: 15\n')), wait = clock(t), calls = (): string[] => s.issues('platform-clusters').map(i => i.state)
+    s.it.went = () => ({ state: 'nobody' }); await (await s.person('an-owner')).touch('/hurry/out/a-reader'); wait(61); await s.later(); await s.later(); assert.deepEqual(calls(), ['open'])
+    s.it.went = () => ({ state: 'done' }); await s.later(); await s.later(); assert.deepEqual(calls(), ['closed'])
+    s.it.went = () => ({ state: 'nobody' }); wait(600); await merge(s, files('a-reader: 14\nreading: {number: 15, person: a-reader}\n')); await s.later(); assert.deepEqual(calls(), ['closed'])
+    wait(61); await s.later(); await s.later(); assert.deepEqual(calls(), ['closed', 'open'])
+  })
+  test('that was not me while GitHub is silent and this service knows nobody: it counts for every account of theirs all the same', async t => {
+    const s = await begun(t, files('a-reader: 14\nreading: {number: 15, person: a-reader}\n')); s.github.down = true; s.approval.around.forget()
+    await s.approval.hurry.notMe('a-reader'); await s.approval.hurry.round(); assert.deepEqual(s.lists().slice(-2), ['out: 14, 15', 'out: nobody'])
+  })
+  test('that was not me, and somebody else has their older name by now: the passkey of that one stays, and ends nothing', async t => {
+    const s = await begun(t, org('a-reader'), 'a-reader'), { hurry, passkeys } = s.approval, wait = clock(t)
+    wait(60); await merge(s, org('a-new-name', 'a-reader: 15\n')); wait(60); await owners(s, ['a-reader'], 'the seed of 15'); assert.equal(passkeys.keysOf('a-reader').length, 2)
+    await (await s.visitor('a-new-name')).ask('POST', '/not-me/key', {}); await s.approval.round(); assert.deepEqual([passkeys.keysOf('a-reader').length, hurry.one(1)!.ended], [1, undefined])
+  })
+  test('that was not me counts for every account of theirs, and for what stands under a name that they had before', async t => {
+    const tree = (name: string) => three(name, `by-night: {number: 16, person: ${name}}\n`), s = await begun(t, tree('sec-old'), 'sec-one', 'sec-old', 'by-night', 'sec-two'), { hurry, passkeys } = s.approval
+    const { to } = await (await s.person('sec-one')).touch('/hurry/out/a-stranger'); await s.approval.round()
+    for (const [before, now, name] of [['sec-old', 'sec-new', 'sec-old'], ['sec-new', 'sec-newer', 'by-night']] as const) {
+      assert.match((await (await s.person(name)).touch(to!)).say, /One more has to say it/)
+      await merge(s, tree(now), 'sec-one', 'sec-two'); assert.deepEqual([before !== now, hurry.ends(1).length], [true, 1])
+      await (await s.visitor(now)).ask('POST', '/not-me/key', {}); await s.approval.round()
+      assert.deepEqual([hurry.ends(1), passkeys.keysOf('sec-old').length, passkeys.keysOf('by-night').length, s.lists().slice(-2)], [[], 0, 0, ['out: 14, 16, 66', 'out: 66, and 14, 16 can come in?']])
+      await owners(s, [now]); await s.approval.round(); assert.ok(hurry.all()[0]!.ended, 'a passkey under the name of today ends it')
+      if (now === 'sec-new') { const { id } = passkeys.waiting().find(k => k.account === 'by-night')!; passkeys.confirm(id, { account: 'the console', what: passkeys.confirmText(id) }) }
+    }
+  })
+  test('that was not me, said to Pave: it means the account that had this name then, and a name that we read later joins it', async t => {
+    const s = await begun(t, org('a-reader')), wait = clock(t), said = (person: string, at: string): void => { s.it.records.push({ record: `R-10${s.it.records.length}`, ask: 'release', asked: { person: 'leila-haddad', at: '2026-12-25T10:00:00Z' }, notMe: [{ person, at }] }) }
+    wait(60); const then = new Date().toISOString(); wait(60); await merge(s, org('a-new-name', 'a-reader: 77\n')); said('a-reader', then); await s.later()
+    assert.deepEqual(s.lists().slice(-2), ['out: 14', 'out: nobody, and 14 can come in?'], 'whoever has the name now said nothing')
+    said('their-next-name', new Date().toISOString()); await s.later(); assert.equal(s.lists().at(-2), 'out: github.their-next-name')
+    wait(60); await merge(s, org('their-next-name', 'a-reader: 77\n')); await s.later(); assert.deepEqual(s.lists().slice(-2), ['out: 14', 'out: nobody, and 14 can come in?'])
+  })
+  test('two people say yes to let somebody in, and the second one has the name that the first one had: both count', async t => {
+    const s = await begun(t, three('sec-a', '', 'sec-b'), 'sec-one', 'sec-a', 'sec-b'), { to } = await (await s.person('sec-one')).touch('/hurry/out/a-stranger'); await (await s.person('sec-a')).touch(to!)
+    await merge(s, three('sec-new', '', 'sec-a'), 'sec-one', 'an-owner'); await owners(s, ['sec-a'], 'the seed of 15')
+    assert.match((await (await s.person('sec-a', 'the seed of 15')).touch(to!)).say, /It is agreed/)
+    assert.deepEqual(s.approval.hurry.ends(1).map(y => y.account), ['sec-new', 'sec-a'])
+  })
+  test('whoever is put out has said yes under a name that is somebody else\'s by now: that yes goes, and the ones of the other one stay', async t => {
+    const s = await begun(t, three('sec-old'), 'sec-one', 'sec-old', 'sec-two'), wait = clock(t), { hurry, keep } = s.approval, one = await s.person('sec-one'), { to } = await one.touch('/hurry/out/a-stranger')
+    const yes = (digest: string): void => keep.answered({ request: 'product-api-payments/99', digest, head: 'h', account: 'sec-old', standIn: false, answer: 'yes', reason: '' }, 'a text', {})
+    await (await s.person('sec-old')).touch(to!); keep.db.exec("UPDATE hurry_ends SET account = 'sec-old'"); yes('theirs'); wait(60)          // an older program kept the name of that day
+    await merge(s, three('sec-new', 'sec-old: 77\n'), 'sec-one', 'sec-two'); wait(60); yes('of somebody else')
+    await one.touch('/hurry/out/owen-price'); keep.db.prepare("INSERT INTO hurry_ends VALUES (2, 'sec-old', 0, '', '{}', ?)").run(new Date().toISOString())
+    assert.deepEqual(hurry.ends(1).map(y => y.account), ['sec-new']); await one.touch('/hurry/out/sec-new')
+    assert.deepEqual([hurry.ends(1), keep.answers('product-api-payments/99', 'theirs').length, keep.answers('product-api-payments/99', 'of somebody else').length, hurry.ends(2).length], [[], 0, 1, 1])
+  })
+  test('no account is called like the person, and a file of ours names the person: whoever is out plays nobody', async t => {
+    const s = await begun(t, { ...org('a-reader'), 'accounts.yaml': `${ACCOUNTS}by-day: {number: 14, person: a-reader}\n` }), plays = async (): Promise<string | undefined> => (await s.approval.around.now()).company.teams.get('checkout')!.members.find(m => m.name === 'leila-haddad')!.playedBy
+    assert.equal(await plays(), 'a-reader'); await (await s.person('an-owner')).touch('/hurry/out/by-day'); assert.equal(await plays(), undefined)
+  })
+  test('their number has come, or another account of theirs, and the entry has not heard of it yet: they are out, and nobody lets themselves in', async t => {
+    const s = await begun(t, files('a-reader:\n')), { hurry, around } = s.approval; await (await s.person('an-owner')).touch('/hurry/out/a-reader')
+    const world = await around.now(), { company } = world; company.accounts.set('a-reader', 'a-reader').set('reading', 'a-reader'); company.numbers.set('a-reader', 14)
+    assert.deepEqual([hurry.isOut('a-reader', company), hurry.mayEnd(hurry.one(1)!, 'reading', false, world)], [true, 'No. Somebody else lets you in again.'])
+  })
+  test('an owner who is out is no owner', async t => {
+    const s = await begun(t, three('sec-old'), 'sec-one'); await (await s.person('sec-one')).touch('/hurry/out/another-owner')
+    assert.deepEqual((await s.approval.around.now()).company.owners, ['an-owner'])
+  })
+  test('the line for Platform has the number, and says in when it lets somebody in', async t => {
+    const s = await begun(t, org('a-reader')), wait = clock(t), one = await s.person('an-owner'), two = await s.person('another-owner')
+    s.it.silent = true; const { to } = await one.touch('/hurry/out/a-reader'); wait(61); await s.later(); assert.match(await plainly(s, to!), /main\.ts out 14 an-owner/)
+    s.it.silent = false; wait(61); await s.later(); s.it.silent = true; await one.touch(to!); await two.touch(to!); wait(61); await s.later(); assert.match(await plainly(s, to!), /main\.ts in 14 an-owner/)
+  })
+  test('their line has left company-org already, and the sign-in can hold that change and leave them in: Security puts them out by their last name', async t => {
+    const s = await begun(t, files('a-reader: 14\nreading: {number: 15, person: a-reader}\n')), one = await s.person('an-owner'); await merge(s, files(''))
+    assert.match(await one.page('/hurry/out'), /<form class="other" data-what="out">/)
+    assert.match(await plainly(s, '/hurry/out/a-reader'), /Put a-reader out a-reader, number 14 and 15 on GitHub.* Their line has left company-org already\./)
+    assert.equal((await one.touch('/hurry/out/a-reader')).status, 200); await s.approval.round(); assert.equal(last(s), 'out: 14, 15')
+    assert.match((await one.touch('/hurry/out/a-reader')).say, /a-reader is out already/)
+    assert.equal((await one.v.ask('GET', '/hurry/out/nobody-here')).status, 404)
   })
   test('a yes to let somebody in counts for the person, whatever they are called, and goes with them when they are put out', async t => {
     for (const then of ['once', 'put out']) {
@@ -664,7 +896,8 @@ describe('Whoever is out is out by the number of their account', () => {
     }
   })
   test('the passkeys under every name of theirs go, and whoever has such a name now keeps their own', async t => {
-    const s = await begun(t, org('a-reader'), 'a-reader'), { passkeys } = s.approval, wait = clock(t), keys = (name: string): string[] => passkeys.keysOf(name).map(k => k.id), [old] = keys('a-reader')
+    const s = await begun(t, org('a-reader'), 'a-reader'), { passkeys } = s.approval, wait = clock(t), keys = (name: string): string[] => passkeys.keysOf(name).map(k => k.id), [old] = keys('a-reader'), { db } = s.approval.keep
+    db.exec("DELETE FROM hurry_names WHERE name = 'a-reader'"); db.prepare("INSERT INTO hurry_names VALUES ('a-reader', 14, ?)").run(new Date(Date.now() + 30_000).toISOString())          // our history begins later than this passkey
     wait(60); await merge(s, org('a-new-name', 'a-reader: 15\n')); wait(60)
     const v = await s.visitor('a-reader'), k = s.key('a-reader', 'the seed of somebody else'); await v.ask('POST', '/keys/add', k.register(JSON.parse((await v.ask('POST', '/keys/ask', {})).text))); const { id } = passkeys.waiting()[0]!; passkeys.confirm(id, { account: 'the console', what: passkeys.confirmText(id) })
     assert.deepEqual(keys('a-reader').toSorted(), [old, id].toSorted())

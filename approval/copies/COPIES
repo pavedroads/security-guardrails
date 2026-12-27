@@ -3,5 +3,5 @@
 registry.ts                  platform-workflows/lock/registry.ts             9d355c74487eaeed6b8da3dead53efd727a7d62e740ced22d16e2296252470ec
 copies/people/stand-in.ts    platform-clusters/sign-in/people/stand-in.ts    5e1d2c01fc3ae439cd799c6ad6a8c90abee450bf3bcef4d371653c6cbeff91b9
 copies/check/sign-in-as.ts   platform-clusters/sign-in/check/sign-in-as.ts   368b24e222feeb995f28a25c7714b5bc5ff0e78f8ccdb85e6155017b4f3fbf47
-proofs.ts                    platform-cli/api/proofs.ts                      889a53867ab33bcf76ae451ad885bf06874872b2c5498817f83eb6505118dfb2
+proofs.ts                    platform-cli/api/proofs.ts                      86328d24a138b3b0b769cce0b19141935d1331840640e778d18d2dc0baa43558
 trusted_root.json            platform-cli/api/trusted_root.json              6494e21ea73fa7ee769f85f57d5a3e6a08725eae1e38c755fc3517c9e6bc0b66

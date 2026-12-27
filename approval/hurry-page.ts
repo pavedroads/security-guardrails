@@ -27,7 +27,7 @@ function heading(hurry: Hurry, e: Event, world?: World): string {
   if (hurry.outAgain(e)) return `${who(e)} is out once more`
   return waits('sign-in again') || (world && theirLine(hurry, e, world)?.done === false) ? `${who(e)} may come in again, and is not in yet` : OVER.out(e)
 }
-const STEP: Record<string, string> = { issue: 'Told', pave: 'Pave', 'sign-in': 'Sign-in', 'issue again': 'Told again', 'pave again': 'Pave again', 'sign-in again': 'Sign-in again' }
+const STEP: Record<string, string> = { issue: 'Told', pave: 'Pave', 'sign-in': 'Sign-in', 'issue again': 'Told again', 'pave again': 'Pave again', 'sign-in again': 'Sign-in again', platform: 'Platform', 'platform again': 'Platform again' }
 
 /** Undefined: this address is no page of ours. */
 export async function hurryPage(hurry: Hurry, path: string, me: string, standIn: boolean, world: World): Promise<string | undefined> {
@@ -68,7 +68,10 @@ async function choose(hurry: Hurry, what: 'out' | 'block' | 'agent', me: string,
   if (what === 'out') return page('Put somebody out', `
 <h1>Who has to go?</h1>
 <p>Nothing happens yet.</p>
-${hurry.people(world).map(t => `<h2>${safe(teamName(t.team))}</h2>\n<ul class="rows">${t.names.map(n => row(`/hurry/out/${n.name}`, n.role === 'real account' ? n.name : full(n.name), n.role, n.out ? `is out already${n.numbers ? `, ${n.numbers}` : ''}` : '')).join('')}</ul>`).join('\n')}`, me)
+${hurry.people(world).map(t => `<h2>${safe(teamName(t.team))}</h2>\n<ul class="rows">${t.names.map(n => row(`/hurry/out/${n.name}`, n.role === 'real account' ? n.name : full(n.name), n.role, n.out ? `is out already${n.numbers ? `, ${n.numbers}` : ''}` : '')).join('')}</ul>`).join('\n')}
+<h2>Somebody whose line has gone</h2>
+<p>When many lines leave company-org at once, the sign-in waits for a yes from Security. Until then they can still sign in.</p>
+<form class="other" data-what="out"><label for="other">Their name on GitHub</label><input id="other" autocomplete="off" autocapitalize="none" spellcheck="false"><button type="submit" class="quiet">Look at it</button><p id="say" role="status" aria-live="polite"></p></form>`, me)
   if (what === 'block') {
     const places = await hurry.places(), images = [...new Map(places.map(p => [p.image, places.filter(q => q.image === p.image)])).entries()]
     return page('Block an image', `
@@ -160,7 +163,7 @@ function theirLine(hurry: Hurry, e: Event, world: World): { done: boolean, says:
 function happened(hurry: Hurry, e: Event, me: string, standIn: boolean, world: World): string {
   const { company } = world, steps = hurry.steps(e.n), ends = hurry.ends(e.n), refusal = hurry.mayEnd(e, me, standIn, world), there = inClusters(hurry, e, world), line = theirLine(hurry, e, world), key = e.what === 'not-me' && !e.ended
   const waits = steps.some(s => !s.done) || there?.done === false || line?.done === false, item = (done: boolean, name: string, says: string): string => `<li class="${done ? 'fine' : 'missing'}"><b>${done ? 'Done' : 'Waits'}</b> ${name}: ${says}</li>`
-  const say = (s: Step): string => /^https:\/\/github\.com\/pavedroads\/[\w.-]+\/issues\/\d+$/.test(s.says ?? '') ? `<a href="${safe(s.says)}">An issue calls ${e.what === 'not-me' ? 'Security' : 'whoever has to know'}</a>` : safe(s.says ?? 'On its way')
+  const say = (s: Step): string => /^https:\/\/github\.com\/pavedroads\/[\w.-]+\/issues\/\d+$/.test(s.says ?? '') ? `<a href="${safe(s.says)}">An issue calls ${s.step === 'platform' ? 'Platform, because this takes too long' : e.what === 'not-me' ? 'Security' : 'whoever has to know'}</a>` : safe(s.says ?? 'On its way')
   const items = steps.map(s => item(Boolean(s.done), safe(STEP[s.step] ?? s.step), say(s)))
   return page(heading(hurry, e, world), `
 <h1>${safe(heading(hurry, e, world))}</h1>${e.more.accounts?.length ? `\n<p class="exactly">${safe(exactly(e.about, { ...e.more, who: e.who }))}</p>` : ''}

@@ -18,9 +18,9 @@ go?.addEventListener('click', async () => {
 
 document.querySelector('.other')?.addEventListener('submit', event => {
   event.preventDefault()
-  const { what } = event.currentTarget.dataset, agent = what === 'agent'
-  const [, one] = (agent ? /^\s*([a-z0-9][a-z0-9-]{0,62})\s*$/ : /^\s*(?:.*@)?(?:sha256:)?([0-9a-f]{64})\s*$/).exec(document.querySelector('#other').value) ?? []
-  if (one) location.assign(`/hurry/${what}/${one}`); else tell(agent ? 'No agent is called like that. A name has small letters, digits and hyphens.' : 'That is no digest. It begins with sha256, and 64 letters and digits follow.')
+  const { what } = event.currentTarget.dataset, named = what !== 'block'
+  const [, one] = (named ? /^\s*([a-z0-9][a-z0-9-]{0,62})\s*$/i : /^\s*(?:.*@)?(?:sha256:)?([0-9a-f]{64})\s*$/).exec(document.querySelector('#other').value) ?? []
+  if (one) location.assign(`/hurry/${what}/${one.toLowerCase()}`); else tell(named ? 'Nobody and nothing is called like that. A name has letters, digits and hyphens.' : 'That is no digest. It begins with sha256, and 64 letters and digits follow.')
 })
 
 // What is still on its way: look again, but never while somebody types or has opened something.

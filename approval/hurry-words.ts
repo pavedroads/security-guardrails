@@ -2,12 +2,12 @@
 import type { Event, Step } from './hurry.ts'
 import { safe } from './page.ts'
 
-const WIKI = 'https://github.com/pavedroads/team-platform/blob/main/org/people.md#in-a-hurry'
+export const WIKI = 'https://github.com/pavedroads/team-platform/blob/main/org/people.md#in-a-hurry'
 export const time = (at = ''): string => `${at.slice(11, 16)} UTC`
 
 /** Nobody waits for a sign-in that does not answer. Longer than a minute is too long on such a day. Platform does it by hand, and the order goes on trying. */
 export function byHand(e: Event, steps: Step[], by: string): string {
-  const late = steps.find(s => s.step.startsWith('sign-in') && !s.done && /The order waits|refused the list/.test(s.says ?? '')), word = late?.step === 'sign-in' ? 'out' : 'in'
+  const late = steps.find(s => s.step.startsWith('sign-in') && !s.done && /The order waits|refused the list|can't shut them/.test(s.says ?? '')), word = late?.step === 'sign-in' ? 'out' : 'in'
   if (!late) return ''
   return `<h2>Do this now</h2>
 <p>${word === 'out' ? 'Whoever has their laptop can still sign in. Do not wait: somebody from Platform closes the sign-in by hand' : 'They can\'t sign in yet. Somebody from Platform can open the sign-in by hand'}, on the machine of the clusters:</p>
