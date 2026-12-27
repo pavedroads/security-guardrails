@@ -8,7 +8,7 @@ on:
 permissions: {}
 jobs:
   tool:
-    uses: pavedroads/platform-workflows/.github/workflows/tool.yml@v1.4.0
+    uses: pavedroads/platform-workflows/.github/workflows/tool.yml@v1.4.1
     permissions:
       contents: write        # the draft release
       packages: write        # the images
