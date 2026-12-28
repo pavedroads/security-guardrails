@@ -2,13 +2,14 @@ import assert from 'node:assert/strict'
 import { generateKeyPairSync, sign as ecdsa } from 'node:crypto'
 import { describe, test } from 'node:test'
 import type { Pave } from '../calls.ts'
+import { judge } from '../judge.ts'
 import { production } from '../production.ts'
 import { BUILD_RECORD, type Checker, NoProof, PARTS_LIST, workflow } from '../proofs.ts'
 import { attach } from '../statement.ts'
 import { ADDRESS, begin, played, withKeys } from './begin.ts'
 import { BUILD } from './fake-github.ts'
 import { fakeRegistry } from './fake-registry.ts'
-import { workFiles } from './people.ts'
+import { code, company, workFiles } from './people.ts'
 
 const { privateKey, publicKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' })
 const key = { sign: async (bytes: Buffer) => ecdsa('sha256', bytes, privateKey), publicKey: async () => publicKey.export({ type: 'spki', format: 'pem' }) as string }
@@ -20,8 +21,10 @@ const check: Checker = async (image, bundles, wanted) => {
   return { predicate: {}, signer: good.signer, repository: good.repository, commit: good.commit, branch: 'main', run: '', trigger: 'push', at: '' }
 }
 
+/** What our check says on a change that the only real person wrote alone. */
+const letIn = (repository: string): string => judge(code({ repository, writers: ['an-owner'] }), company(), { yeses: [], real: ['an-owner'], alone: true, withoutKey: true }).title
 /** Mateo asks for v1.0.1 of a tool. v1.0.0 is out, and two changes came after it. */
-async function asked(t: any, org: Record<string, string>, more: { app?: string, read?: number, only?: true, change?: (ask: any, branch: () => string) => any, images?: Record<string, { signer?: string, commit?: string, noParts?: true, away?: true }>, blocked?: string } = {}) {
+async function asked(t: any, org: Record<string, string>, more: { app?: string, read?: number, only?: true, bare?: number, change?: (ask: any, branch: () => string) => any, images?: Record<string, { signer?: string, commit?: string, noParts?: true, away?: true }>, blocked?: string } = {}) {
   const app = more.app ?? 'platform-workflows', store = await fakeRegistry(true), answers: any[] = [], list: any[] = []
   t.after(() => store.close())
   const fake: Pave = {
@@ -37,13 +40,13 @@ async function asked(t: any, org: Record<string, string>, more: { app?: string, 
   s.github.repo(app, { 'README.md': 'one\n' })
   const repo = s.github.repos.get(app)!
   repo.branches['tags%2Fv1.0.0'] = repo.branches.main!
-  const merge = (text: string, read: boolean): string => {
+  const merge = (text: string, read: boolean, bare: boolean): string => {
     const branch = `change-${text}`, head = s.github.push(app, branch, 'elin-berg', { 'README.md': `${text}\n` }), number = s.github.pull(app, branch, 'elin-berg')
-    if (read) repo.checks.push({ id: repo.checks.length + 1, name: 'approval', head_sha: head, app: { id: 6385411 }, status: 'completed', conclusion: 'success', output: { title: 'Elin wrote it, Tom read it' } })
+    if (read) repo.checks.push({ id: repo.checks.length + 1, name: 'approval', head_sha: head, app: { id: 6385411 }, status: 'completed', conclusion: 'success', output: { title: bare ? letIn(app) : 'Elin wrote it, Tom read it' } })
     return s.github.merge(app, number, 'an-owner')
   }
-  if (!more.only) merge('two', (more.read ?? 2) > 0)
-  const commit = merge('three', (more.read ?? 2) > 1), images = []
+  if (!more.only) merge('two', (more.read ?? 2) > 0, (more.bare ?? 0) > 1)
+  const commit = merge('three', (more.read ?? 2) > 1, (more.bare ?? 0) > 0), images = []
   for (const [name, { signer = TOOL, commit: from = commit, noParts, away }] of Object.entries(more.images ?? {})) {
     const digest = store.image(`pavedroads/${name}`, { layers: [name] })
     if (!away) for (const type of [BUILD_RECORD, PARTS_LIST]) if (!(type === PARTS_LIST && noParts)) await attach(store.registry, `pavedroads/${name}`, digest, type, Buffer.from(JSON.stringify({ type, signer, repository: app, commit: from, image: digest })))
@@ -77,6 +80,14 @@ describe('A new version of one of our own tools', () => {
   test('with one single change in it, it says so in words that fit one', async t => {
     const s = await asked(t, workFiles(), { only: true })
     assert.deepEqual(s.looks().filter(line => /since/.test(line)), ['fine: one since v1.0.0, let in here'])
+  })
+
+  test('changes that went in without a key are named on the page, because this yes is the only one that they get', async t => {
+    for (const [bare, only, says] of [[2, false, 'All 2 changes since v1.0.0 went in without a key, because one person built this alone. Your yes counts for them too'], [1, false, '1 of the 2 changes since v1.0.0 went in without a key, because one person built this alone. Your yes counts for it too'], [1, true, 'The change since v1.0.0 went in without a key, because one person built this alone. Your yes counts for it too']] as const) {
+      const s = await asked(t, played(), { bare, ...(only ? { only } : {}) })
+      assert.deepEqual(s.looks().filter(line => /since/.test(line)), [`missing: ${says}`])
+      assert.match(s.title()!, /can say yes/)
+    }
   })
 
   test('Two stand-in keys get out: nothing of ours gets a version with them', async t => {

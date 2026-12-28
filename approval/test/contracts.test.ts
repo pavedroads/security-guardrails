@@ -32,6 +32,9 @@ test('each row of the table that is about one repository names one of ours: a ro
 test('each change in each repository gets our check, because a rule at GitHub that asks for one that never comes shuts the repository', () => {
   assert.equal(settings.everywhere, true)
 })
+test("whether the only real person's own work needs a key is said with true or false. Any other word would count as false, and nobody would notice", () => {
+  assert.equal(typeof settings.aloneWithoutKey, 'boolean')
+})
 test('every alarm has a page', () => {
   const words = [...readFileSync(new URL('../outside.ts', import.meta.url), 'utf8').matchAll(/word: '([a-z-]+)'/g)].map(m => m[1]!).filter(word => word !== 'look-inside')      // a look is no alarm: its issue names the page of a look
   assert.ok(words.length > 4)

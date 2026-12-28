@@ -14,5 +14,6 @@
   "metrics": "http://metrics.pavedroads.localhost:7080",
   "site": "https://pavedroads.github.io/company-handbook",
   "lookTool": "sha256:d5abe3a4f77c3dace5bfdac8fb2fcdebcbac2afb29c377652264329b84853db9",
-  "everywhere": true
+  "everywhere": true,
+  "aloneWithoutKey": true
 }

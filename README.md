@@ -73,6 +73,17 @@ The first day, in this order:
 
 Each change in each repository has that check already (`"everywhere": true` in `approval/settings.json`). It stays on: a rule that asks for a check that never comes shuts a repository for everybody.
 
+**While one real person builds this alone, their own work needs no key.** `"aloneWithoutKey": true` in `approval/settings.json` has said so since 28 December 2026. What they alone wrote in one of our own repositories passes as soon as our own check is green, and `approval` says why. The apps and the wikis of the teams are not meant. It still comes through a pull request, and it is written down like any other. An agent that works with this person's own sign-in counts as this person, because GitHub can't tell the two apart.
+
+What needed a yes with a key before still needs it:
+
+- a release, and a new version of a tool
+- a file below `apps/` in `platform-deployments` that a person wrote by hand
+- whatever somebody else wrote, or a robot, or one of our own agents that comes through Pave
+- a commit on `main` that came without a pull request, or before `approval` had let it in
+
+It ends by itself on the day a second real person counts. Make that person an owner in `strong-accounts.yaml` first. Otherwise nobody can say yes to what the first one wrote. To end it sooner, write `false` there, and bring the new version onto the machine.
+
 ## See a block work, once
 
 With the practice image, which no app uses. It takes ten minutes, and it is best done on the first day. You need your passkey, and the computer of the demo.
@@ -96,4 +107,4 @@ With the practice image, which no app uses. It takes ten minutes, and it is best
 
 With Node 26: `npm ci`, then `npm run check`. Write `people: 1` into `rules/sec-03.yaml` and run it again: it says no, and why. `npm test` runs every test. It also needs GitHub's program [`gh`](https://cli.github.com), 2.72 or newer, without a sign-in. Debian and Ubuntu bring an older one. With `CHROME=/path/to/a/chromium` a real browser also makes a passkey on our page and says yes with it.
 
-A change here needs the yes of one person from Security who did not write it.
+A change here needs the yes of one person from Security who did not write it. While one real person builds this alone, [their own work needs none](#who-says-yes).

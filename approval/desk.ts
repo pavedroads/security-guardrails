@@ -24,6 +24,7 @@ type Options = {
   asker?: (record: string) => string | undefined
   production?: Production
   everywhere?: boolean                   // false: tools and lists wait for their yes only when Pave opened the pull request
+  aloneWithoutKey?: boolean              // while one real person builds this alone, their own work in our own repositories needs no touch
   hurry?: { covers: (request: Request, company: Company) => void }          // what one of Security has decided in a hurry (hurry.ts)
   log?: (line: string) => void
 }
@@ -137,7 +138,7 @@ export class Desk {
 
   judged(request: Request, world: World, proofs: Proof[]): Seen {
     const answers = this.#o.keep.answers(request.id, ...digestsOf(request))
-    const verdict = judge(request.change, world.company, this.facts(world, answers))
+    const verdict = judge(request.change, world.company, this.facts(world, answers, request))
     const no = answers.filter(a => a.answer === 'no')
     // What was let in once stays let in, for exactly this commit: the merge may take a minute.
     const unsigned = verdict.state === 'passes' ? this.#unsigned.get(`${request.id} ${request.sheet.digest}`) : undefined
@@ -150,7 +151,9 @@ export class Desk {
     return seen
   }
 
-  facts = (world: World, answers: Answer[]) => ({ yeses: answers.filter(a => a.answer === 'yes').map(a => ({ account: a.account, standIn: a.standIn })), real: world.real, alone: world.alone, people: world.lists.people, touches: world.lists.touches })
+  // A commit that went past us has no pull request, and nobody has checked it. So it needs a key, always.
+  /** `withoutKey`: our own check has to say yes in the place of a key. While no version of it counts, nobody waits for it (`ownCheck`), so then the key is needed. */
+  facts = (world: World, answers: Answer[], { afterwards, repository }: Pick<Request, 'afterwards' | 'repository'>) => ({ yeses: answers.filter(a => a.answer === 'yes').map(a => ({ account: a.account, standIn: a.standIn })), real: world.real, alone: world.alone, people: world.lists.people, touches: world.lists.touches, withoutKey: this.#o.aloneWithoutKey === true && !afterwards && Boolean(world.lists.versions[checkOf(repository)]?.length) })
 
   /** One request by its number, as it stands on GitHub this second. */
   async one(name: string, number: number): Promise<Seen | undefined> {
@@ -197,9 +200,9 @@ export class Desk {
 
   /** May this person say yes here? Undefined: yes, they may. */
   mayNot(seen: Seen, account: string, standIn: boolean): string | undefined {
-    if (seen.state === 'no' && !seen.answers.some(a => a.account === account && a.answer === 'no')) return `${seen.title}. A new commit asks everybody again.`
+    if (seen.state === 'no' && (!seen.verdict.needs.length || !seen.answers.some(a => a.account === account && a.answer === 'no'))) return `${seen.title}. A new commit asks everybody again.`
     if (seen.request.repository === 'platform-deployments' && seen.verdict.problems.length) return `No. ${seen.verdict.problems.join('. ')}.`
-    return mayNot(seen.request.change, seen.world.company, this.facts(seen.world, seen.answers), { account, standIn })
+    return mayNot(seen.request.change, seen.world.company, this.facts(seen.world, seen.answers, seen.request), { account, standIn })
   }
   /** Whoever could give a yes can also say no, and so can everybody of the team that is asked. */
   maySayNo = (seen: Seen, account: string, standIn: boolean): boolean => !this.mayNot(seen, account, standIn) || seen.verdict.needs.some(n => n.from.some(name => speaksFor(seen.world.company, account, standIn, name)))
@@ -255,7 +258,8 @@ export class Desk {
 
   #summary({ request, verdict, proofs, again, world }: Seen): string {
     const fresh = (e: Earlier): string => { const { now, gone } = newSince(e.text, ...sheetsOf(request)), all = [...now, ...gone.map(l => `gone: ${l}`)]; return `New since ${shortName(world.company, e.account)} said yes: ${all.length ? `${all.slice(0, 5).join('; ')}${all.length > 5 ? `; and ${all.length - 5} more` : ''}` : 'the commit. What this page names is the same'}` }
-    const lines = [...again.map(fresh), ...proofs.map(p => p.holds || p.missing ? p.says : `${p.what}: ${p.says}`), ...verdict.needs.map(n => `${n.count > 1 ? `${n.count} people` : 'One person'} ${n.id.startsWith('line') || n.id === 'security' || n.id === 'guard' ? 'who did not write it ' : ''}${n.by.length >= n.count ? 'said yes' : 'still to say yes'}`)]
+    const lines = [...again.map(fresh), ...proofs.map(p => p.holds || p.missing ? p.says : `${p.what}: ${p.says}`), ...verdict.needs.map(n => `${n.count > 1 ? `${n.count} people` : 'One person'} ${n.id.startsWith('line') || n.id === 'security' || n.id === 'guard' ? 'who did not write it ' : ''}${n.by.length >= n.count ? 'said yes' : 'still to say yes'}`),
+      ...(verdict.state === 'passes' && verdict.note === 'no second person' && !verdict.needs.length ? ['One real person builds this alone so far. What they write in our own repositories needs no passkey meanwhile, and a release still does'] : [])]
     return [`The yes is given on [our own page](${this.#o.address}/requests/${request.id}), with a passkey. "Approve" here on GitHub counts as a comment.`, '', ...lines.map(l => `- ${quiet(l)}`)].join('\n')
   }
 

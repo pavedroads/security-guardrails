@@ -780,6 +780,95 @@ describe('One real person alone is not held up', () => {
   })
 })
 
+describe('While one real person builds this alone, their own work needs no key', () => {
+  const past = (s: Awaited<ReturnType<typeof begin>>): unknown => JSON.parse(s.approval.keep.fact('came past us')!), believed = (s: Awaited<ReturnType<typeof begin>>): unknown => s.approval.keep.fact('believed company-org')
+  const building = async (t: any, org: Record<string, string> = {}, keys = ['an-owner']) => {
+    const s = await begin(t, org, { settings: { everywhere: true, aloneWithoutKey: true } })
+    await withKeys(s, ...keys); await s.approval.round()
+    return s
+  }
+  const propose = (s: Awaited<ReturnType<typeof begin>>, branch: string, files: Record<string, string>, actor: string | Account = 'an-owner', repository = 'company-org') => {
+    const head = s.github.push(repository, branch, actor, files), number = s.github.pull(repository, branch, actor)
+    return { head, number, green: () => s.github.green(repository, head, 'repository') }
+  }
+  test('it waits for our own check, then GitHub may merge it, and nobody is called', async t => {
+    const s = await building(t), { head, number, green } = propose(s, 'mine', { 'rota.yaml': '# another line\n' })
+    await s.approval.round()
+    assert.equal(s.github.check('company-org', head).status, 'in_progress', 'our own check has not run yet')
+    assert.doesNotMatch(s.github.check('company-org', head).output.summary, /needs no passkey meanwhile/)
+    green(); await s.approval.round()
+    const { conclusion, output } = s.github.check('company-org', head)
+    assert.deepEqual([conclusion, output.title], ['neutral', 'an-owner wrote it. No yes is needed while one person builds this. No second person.'])
+    assert.match(output.summary, /One real person builds this alone so far\. What they write in our own repositories needs no passkey meanwhile, and a release still does/)
+    const text = (await (await s.visitor('an-owner')).page(`company-org/${number}`)).text
+    assert.match(text, /Merge it on GitHub/); assert.doesNotMatch(text, /Your passkey signs the lines above/)
+    const merged = s.github.merge('company-org', number)
+    s.approval.around.forget(); await s.approval.round()
+    assert.deepEqual([past(s), believed(s)], [[], merged])
+  })
+  test('a commit that went past us still calls Security, and opening its page puts nothing right: that takes a key', async t => {
+    const s = await building(t), before = believed(s), commit = s.github.push('company-org', 'main', 'an-owner', { 'rota.yaml': '# straight to main\n' }), me = await s.visitor('an-owner'), id = `company-org/${commit}`
+    const look = async (): Promise<unknown[]> => { s.approval.around.forget(); await s.approval.round(); return [past(s), believed(s)] }
+    assert.deepEqual(await look(), [[{ repository: 'company-org', commit }], before])
+    assert.match((await me.page(id)).text, /an-owner wrote it\. an-owner can say yes\./)
+    assert.deepEqual(await look(), [[{ repository: 'company-org', commit }], before])
+    await me.yes(id, s.key('an-owner'))
+    assert.deepEqual(await look(), [[], commit])
+  })
+  test('a merge before our check has let it in is one that came past us', async t => {
+    const s = await building(t), { number } = propose(s, 'mine', { 'rota.yaml': '# too early\n' })
+    await s.approval.round()
+    const commit = s.github.merge('company-org', number)
+    s.approval.around.forget(); await s.approval.round()
+    assert.deepEqual(past(s), [{ repository: 'company-org', commit }])
+  })
+  test('whoever else sends something to that branch, their yes is needed again', async t => {
+    const s = await building(t), { head, number, green } = propose(s, 'mine', { 'rota.yaml': '# mine\n' }), id = `company-org/${number}`
+    green(); await s.approval.round()
+    assert.equal(s.github.check('company-org', head).conclusion, 'neutral')
+    const next = s.github.push('company-org', 'mine', 'evil', { 'rota.yaml': '# not mine\n' })
+    s.github.green('company-org', next, 'repository'); await s.approval.round()
+    assert.deepEqual([s.github.check('company-org', next).status, s.github.check('company-org', next).output.title], ['in_progress', 'an-owner and somebody from outside wrote it. an-owner can say yes.'])
+    await (await s.visitor('an-owner')).yes(id, s.key('an-owner')); await s.approval.round()
+    const { conclusion, output } = s.github.check('company-org', next)
+    assert.deepEqual([conclusion, output.title], ['neutral', 'an-owner and somebody from outside wrote it, an-owner said yes. No second person.'])
+    assert.doesNotMatch(output.summary, /needs no passkey meanwhile/)
+  })
+  test('while no version of our own check counts, nothing says that it is green: so it takes a key', async t => {
+    const s = await building(t); s.github.push('security-guardrails', 'main', 'an-owner', { 'build-versions.yaml': `app: [${BUILD}]\n` }); s.approval.keep.setFact('believed security-guardrails', s.github.repos.get('security-guardrails')!.branches.main!); s.approval.around.forget()
+    const [never, ran] = [propose(s, 'never', { 'rota.yaml': '# never looked at\n' }), propose(s, 'ran', { 'rota.yaml': '# looked at\n' })]
+    ran.green(); await s.approval.round()
+    for (const { head } of [never, ran]) assert.deepEqual([s.github.check('company-org', head).status, s.github.check('company-org', head).output.title], ['in_progress', 'an-owner wrote it. an-owner can say yes.'])
+  })
+  test('a file of an app in platform-deployments that a person wrote waits for a key', async t => {
+    const s = await building(t), one = propose(s, 'words', { 'README.md': 'Only Pave writes in apps/\n' }, 'an-owner', 'platform-deployments'), two = propose(s, 'by-hand', { 'apps/refunds/production.yaml': cell('production') }, 'an-owner', 'platform-deployments')
+    one.green(); two.green(); await s.approval.round()
+    assert.deepEqual([one, two].map(({ head }) => { const c = s.github.check('platform-deployments', head); return c.conclusion ?? c.status }), ['neutral', 'in_progress'])
+    assert.doesNotMatch(s.github.check('platform-deployments', two.head).output.summary, /needs no passkey meanwhile/)
+  })
+  test('they said no to it before their key counted: it stays a no, and the page tells them the way on', async t => {
+    const s = await building(t, {}, []), { head, number, green } = propose(s, 'mine', { 'rota.yaml': '# mine\n' }), me = await s.visitor('an-owner'), id = `company-org/${number}`
+    green(); await s.approval.round(); await me.no(id, 'by mistake')
+    await withKeys(s, 'an-owner'); await s.approval.round()
+    assert.equal(s.github.check('company-org', head).conclusion, 'failure')
+    assert.match((await me.page(id)).text, /A new commit asks everybody again\./)
+    const next = s.github.push('company-org', 'mine', 'an-owner', { 'rota.yaml': '# mine, again\n' })
+    s.github.green('company-org', next, 'repository'); await s.approval.round()
+    assert.equal(s.github.check('company-org', next).conclusion, 'neutral')
+  })
+  test('a second real person joins: from their key on each change waits for somebody else, and nobody has to switch anything', async t => {
+    const s = await building(t), title = (head: string): unknown => s.github.check('company-org', head).output.title
+    const joins = propose(s, 'joins', { 'strong-accounts.yaml': 'github: {platform: an-owner, security: another-owner}\n' }), early = propose(s, 'early', { 'rota.yaml': '# early\n' })
+    joins.green(); early.green(); await s.approval.round()
+    assert.equal(s.github.check('company-org', joins.head).conclusion, 'neutral')
+    s.github.merge('company-org', joins.number); s.approval.around.forget(); await s.approval.round()
+    assert.deepEqual([past(s), title(early.head)], [[], 'an-owner wrote it. No yes is needed while one person builds this. No second person.'], 'they stand in the file, and have no key yet')
+    await withKeys(s, 'another-owner'); await s.approval.round()
+    const late = propose(s, 'late', { 'rota.yaml': '# late\n' }); late.green(); await s.approval.round()
+    for (const { head } of [early, late]) assert.deepEqual([s.github.check('company-org', head).status, title(head)], ['in_progress', 'an-owner wrote it. another-owner can say yes.'])
+  })
+})
+
 describe('A change that would leave one real person alone', () => {
   const two = { 'strong-accounts.yaml': 'github: {platform: an-owner, security: another-owner}\n' }
   const start = async (t: any) => {

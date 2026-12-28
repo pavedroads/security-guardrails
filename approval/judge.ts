@@ -1,6 +1,6 @@
 // Who still has to say yes, and why. This part only thinks: in go the change, the people and the yeses, out comes the answer.
 import { type Company, type Team, known, personOf, realCompany, same, shortName, speaksFor } from './company.ts'
-import { type Change, GUARDED, TABLE, checkOf, saidTwice } from './table.ts'
+import { type Change, GUARDED, PLAIN, TABLE, TOOLS, checkOf, saidTwice } from './table.ts'
 import { full, list, team as teamName } from './words.ts'
 
 export type Yes = { account: string, standIn: boolean }
@@ -17,6 +17,7 @@ export type Facts = {
   yeses: Yes[]
   real: string[]                         // real people who count: they have a key of their own here
   alone: boolean                         // there never was a second one
+  withoutKey?: boolean                   // and what this one wrote in our own repositories needs no touch (`aloneWithoutKey` in settings.json)
   people?: number                        // sec-03: 2, or 3 where the rule says so
   touches?: number                       // sec-03: 2 asks the writer for a touch too
   read?: string[]                        // for a release: who wrote and who read its changes
@@ -95,8 +96,10 @@ function needFor(word: string, change: Change, team: string, c: Company, facts: 
       return [agree('package', [...new Set([...approvers(c, 'platform'), ...approvers(c, 'security')])], [])]
     case 'team':          // an approver of the team or of its buddy team who did not ask
       return [agree(`team ${about}`, [...new Set([...there(c.teams.get(about), approves), ...there(buddyOf(c, about), approves)])], writers)]
-    case 'each':          // an approver of each team. One of the two may be the one who asks
-      return about.split(',').filter(t => !approvers(c, t).some(a => writers.some(w => same(c, a, w)))).map(t => ({ ...agree(`each ${t}`, approvers(c, t), []), did: `said yes for ${teamName(t)}`, can: `can say yes for ${teamName(t)}` }))
+    case 'each': {        // an approver of each team. One of the two may be the one who asks. Whoever is one in both asks Security
+      const others = about.split(',').filter(t => !approvers(c, t).some(a => writers.some(w => same(c, a, w))))
+      return !others.length ? [agree('security', security, writers)] : others.map(t => ({ ...agree(`each ${t}`, approvers(c, t), []), did: `said yes for ${teamName(t)}`, can: `can say yes for ${teamName(t)}` }))
+    }
     case 'buddy':
       return [agree(`buddy ${about}`, there(buddyOf(c, about), approves), writers)]
     case 'uses':
@@ -138,14 +141,22 @@ export function isRehearsal(change: Change, c: Company): boolean {
   return c.teams.get(ownerOf(change, c))?.invented === true && (app === 'app' || change.repository.startsWith('team-')) && !change.strangers && change.writers.every(w => known(c, w)) && (change.repository !== 'platform-deployments' || change.byPave === true)
 }
 
+/** The title of a check that let somebody's own work in without a key. A version of a tool looks for it, and says so on its page (tool.ts). */
+export const NO_KEY = 'No yes is needed while one person builds this'
+/** What a real person with a key wrote alone in one of our own repositories. What Pave brings is none of it, and neither is a file of an app: a release needs its yes. The wiki of a team belongs to that team. */
+const ownWork = (change: Change, c: Company, real: string[]): boolean =>
+  [...TOOLS, ...PLAIN].includes(change.repository) && !change.byPave && !change.asks && !change.robot && !change.agent && !change.strangers
+  && !(change.repository === 'platform-deployments' && change.files.some(f => f.path.startsWith('apps/')))
+  && change.writers.length > 0 && change.writers.every(w => real.some(r => same(c, r, w)))
+
 export function judge(change: Change, company: Company, facts: Facts): Verdict {
   const problems = [...(change.unknown ? ['GitHub does not say yet who sent this. We look again by ourselves'] : []), ...change.problems ?? [], ...saidTwice(change)], rehearsal = isRehearsal(change, company)
   const c = rehearsal ? company : realCompany(company, facts.real)
   let needs = [...needsOf(change, c, facts), ...(change.leavesOneAlone ? [{ id: 'fewer', count: 2, from: facts.real, not: [], can: 'have to say yes both, because afterwards one of them is alone', did: 'said yes both', word: 'and' as const }] : [])], note: Verdict['note'] = change.practice ? 'practice' : needs.length && rehearsal ? 'rehearsal' : undefined
   if (facts.touches === 2 && needs.length) needs.push(...change.writers.map(w => ({ id: `writer ${w}`, count: 1, from: [w], not: [], can: 'wrote it, and has to touch their key too', did: 'touched their key', word: 'and' as const })))
   if (needs.length && !rehearsal && facts.alone) {
-    // One real person alone: one touch of theirs, also for their own change.
-    needs = [{ id: 'alone', count: 1, from: facts.real.length ? facts.real : company.owners, not: [], can: 'can say yes', did: 'said yes', word: 'or' }]
+    // One real person alone: one touch of theirs, also for their own change. While they build this alone, not even that for their own work.
+    needs = facts.withoutKey && ownWork(change, c, facts.real) ? [] : [{ id: 'alone', count: 1, from: facts.real.length ? facts.real : company.owners, not: [], can: 'can say yes', did: 'said yes', word: 'or' }]
     note = 'no second person'
   }
   // Whoever asked for it is not the one who agrees. As long as nobody knows who that was, nobody can. For an agent it is known: nobody asked.
@@ -187,7 +198,7 @@ function title(change: Change, c: Company, needs: Verdict['needs'], problems: st
     parts.push(free.length ? `${n.why ? `${n.why}. ` : ''}${n.count - n.by.length > 1 && n.word === 'or' ? `${n.count - n.by.length} of ${list(short(free), 'and')}` : list(short(free), n.word)} ${n.can}` : n.id === 'live' ? `Nobody is there who can put it live, in either team` : 'Nobody is there who can say yes')
   }
   if (change.robot && !open.length) parts.push('Only version lines')
-  if (!needs.length) parts.push(change.practice ? 'This is a practice app' : `${change.goesBack ? `Back to ${change.goesBack}, which ran healthy here. ` : change.pause === 'stops' ? 'It only stops. ' : change.pause === 'starts' ? 'It only starts again. ' : change.ends ? 'Its end was agreed to already. ' : ''}No yes is needed`)
+  if (!needs.length) parts.push(change.practice ? 'This is a practice app' : note === 'no second person' ? NO_KEY : `${change.goesBack ? `Back to ${change.goesBack}, which ran healthy here. ` : change.pause === 'stops' ? 'It only stops. ' : change.pause === 'starts' ? 'It only starts again. ' : change.ends ? 'Its end was agreed to already. ' : ''}No yes is needed`)
   if (note === 'no second person') parts.push('No second person')
   return `${begin}${[...problems, ...parts].join('. ')}.`.replace(/\.\.+/g, '.')
 }

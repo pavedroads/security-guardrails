@@ -165,6 +165,45 @@ describe('One real person alone is not held up', () => {
   })
 })
 
+describe('While one real person builds this alone, their own work needs no key', () => {
+  const building = (yeses: Yes[] = [], more: Partial<Facts> = {}): Facts => alone(yeses, { withoutKey: true, ...more })
+  const mine = (repository: string, path = 'README.md', more: Partial<Change> = {}): Change => code({ repository, writers: ['an-owner'], files: [{ path }], ...more })
+  const passes = 'passes (no second person): an-owner wrote it. No yes is needed while one person builds this. No second person.'
+  test('in each repository of ours, and in every file there but those of an app', () => {
+    const special: Record<string, string[]> = { 'company-org': ['accounts.yaml', 'teams/checkout.yaml', 'guests.yaml', 'programs/people.ts', 'settings/rules/where.yaml'], 'security-guardrails': ['approval/judge.ts', 'rules/sec-03.yaml', 'blocked.yaml', 'build-versions.yaml'], 'platform-deployments': ['.github/workflows/ci.yml', 'docs/a.md'], 'company-specs': ['contracts/rule-card/v1/rule.schema.json'] }
+    for (const repository of [...TOOLS, ...PLAIN]) for (const path of ['README.md', ...special[repository] ?? []]) assert.equal(said(mine(repository, path), building(), company()), passes, `${repository}/${path}`)
+    assert.equal(mayNot(mine('company-org'), company(), building(), yes('an-owner')[0]!), 'No yes is needed here.')
+  })
+  test('their second account is the same person', () => assert.equal(judge(mine('company-org', 'README.md', { writers: ['an-owner', 'owners-second'] }), company(), building()).state, 'passes'))
+  test('a release needs its yes, and so does a file of an app that a person writes by hand', () => {
+    assert.equal(judge(release(), company(), building()).state, 'waits')
+    for (const path of ['apps/refunds/production.yaml', 'apps/refunds/staging.yaml', 'apps/refunds/other.yaml']) {
+      assert.equal(said(mine('platform-deployments', path), building(), company()), 'waits (no second person): an-owner wrote it. an-owner can say yes.', path)
+      assert.equal(judge(mine('platform-deployments', 'README.md', { files: [{ path: 'README.md' }, { path }] }), company(), building()).state, 'waits', `${path}, hidden behind another file`)
+    }
+    for (const invented of [true, false]) assert.equal(judge(mine('product-api-refunds', 'src/a.ts'), company({ 'teams/checkout.yaml': teamText('checkout', m => m, invented) }), building()).state, 'waits', `the code of an app, and its team is ${invented ? 'invented' : 'real'}`)
+  })
+  test('what somebody else wrote, or wrote with them, waits for a key', () => {
+    const others: [string, Partial<Change>][] = [['Pave for them', { byPave: true }], ['Pave, and nobody knows for whom', { byPave: true, writers: [], unasked: true }], ['an ask of Pave', { asks: ['platform'] }], ['a robot', { robot: 'Dependabot', writers: [] }], ['an agent', { agent: 'helper', writers: [] }], ['somebody from outside', { strangers: true }], ['somebody from outside, and nobody of us', { strangers: true, writers: [] }], ['an invented person', { writers: ['tom-okafor'] }], ['an invented person with them', { writers: ['an-owner', 'tom-okafor'] }], ['nobody at all', { writers: [] }]]
+    others.push(['a robot, and one more commit of theirs', { robot: 'Dependabot' }], ['an agent, and one more commit of theirs', { agent: 'helper' }])
+    for (const [what, more] of others) assert.equal(judge(mine('platform-clusters', 'README.md', more), company(), building()).state, 'waits', what)
+  })
+  test('the wiki of a team belongs to that team, and follows the rule of its people', () => {
+    for (const invented of [true, false]) assert.equal(judge(mine('team-checkout'), company({ 'teams/checkout.yaml': teamText('checkout', m => m, invented) }), building()).state, 'waits', invented ? 'invented' : 'real')
+  })
+  test('a trouble holds it up all the same', () => {
+    assert.equal(judge(mine('company-org', 'README.md', { problems: ['Our own check is red'] }), company(), building()).state, 'waits')
+    assert.equal(judge(mine('company-org', 'README.md', { unknown: true }), company(), building()).state, 'waits')
+  })
+  test('without the setting, without a key of theirs, or with a second real person it is as before', () => {
+    const c = company({ 'strong-accounts.yaml': 'github: {platform: an-owner, security: another-owner}\n' })
+    assert.equal(judge(mine('company-org'), company(), alone()).state, 'waits')
+    assert.equal(judge(mine('company-org'), company(), building([], { real: [] })).state, 'waits')
+    assert.equal(judge(mine('company-org'), c, building([], { real: ['another-owner'] })).state, 'waits', 'only the other one has a key')
+    assert.equal(judge(mine('company-org'), c, building([], { real: ['an-owner', 'another-owner'], alone: false })).state, 'waits')
+  })
+})
+
 describe('Two others read what guards everybody', () => {
   const shared = code({ repository: 'platform-workflows', writers: ['tom-okafor'], files: [{ path: '.github/workflows/app.yml' }] })
   test('Tom changes the shared build', () => {
@@ -376,6 +415,16 @@ describe('A name is the same name in capital letters', () => {
     assert.equal(verdict.state, 'waits')
     assert.match(verdict.title, /repositories\.yaml names product-api-refunds twice/)
     assert.notEqual(atWork({ 'repositories.yaml': after }).repositories.get('product-api-refunds'), 'settlement')
+  })
+  test('whoever is an approver in both teams moves no tool from one to the other alone: Security reads it', () => {
+    const lists = company({ 'strong-accounts.yaml': 'github: {platform: an-owner, security: another-owner}\n' })
+    const move = code({ repository: 'company-org', writers: ['an-owner'], files: [{ path: 'repositories.yaml', before: REPOSITORIES, after: REPOSITORIES.replace('platform-cli: platform', 'platform-cli: security') }] }), two = (yeses: Yes[]): Facts => ({ yeses, real: ['an-owner', 'another-owner'], alone: false })
+    assert.notEqual(move.files[0]!.after, move.files[0]!.before)
+    assert.equal(judge(move, lists, two([])).state, 'waits')
+    assert.equal(judge(move, lists, two(yes('an-owner'))).state, 'waits')
+    assert.equal(judge(move, lists, two(yes('another-owner'))).state, 'passes')
+    assert.equal(judge(move, company(), alone()).state, 'waits')
+    assert.equal(judge(move, company(), alone([], { withoutKey: true })).note, 'no second person')
   })
   test('a repository that changes hands in capital letters is no new one', () => {
     const moves = (line: string) => { const v = judge({ repository: 'company-org', writers: ['ben-whitfield'], byPave: true, files: [{ path: 'repositories.yaml', before: REPOSITORIES, after: REPOSITORIES.replace('product-api-refunds: checkout', line) }] }, atWork(), work()); return [v.state, v.title] }
