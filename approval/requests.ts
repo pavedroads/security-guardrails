@@ -74,7 +74,8 @@ export async function readRequest(around: Around, repository: string, pull: Pull
     ...(robot ? { robot } : {}), ...(byPave && !asked ? { unasked: true } : {}),
     ...(!byPave && !robot && strangers ? { strangers } : {}),
     // Some seconds after a push GitHub shows it and does not say yet whose it is. Nobody is blamed for that, and nobody is asked. After two minutes it counts as somebody from outside.
-    ...(!sent.length && own(pull) && Date.now() - Date.parse(pull.updated_at ?? '') < 120_000 ? { unknown: true } : {}),
+    // What Pave opened waits until GitHub says it, however long that takes: which proofs a release needs depends on it.
+    ...(!sent.length && own(pull) && (isRobot(pull.user, 'platform') || Date.now() - Date.parse(pull.updated_at ?? '') < 120_000) ? { unknown: true } : {}),
   }
   problems.push(...await ownCheck(around, repository, pull, listed.some(f => f.filename === CI || f.previous_filename === CI)))
   const cell = byPave && repository === 'platform-deployments' ? cellOf(change) : undefined
@@ -120,7 +121,7 @@ export async function readCommit(around: Around, repository: string, commit: str
     }
     files.push(file)
   }
-  const pull = ((await github.get(repository, `commits/${commit}/pulls`)).json as any[]).find(p => p.merge_commit_sha === commit && p.merged_at)
+  const [pull] = await github.mergedAs(repository, commit, true)         // whoever wrote it for another branch wrote it here too
   const sent = pull ? await senders(github, repository, pull) : await pusher(github, repository, commit)
   const { people, strangers } = whoIn(company, sent)
   const change: Change = { repository, files, problems, writers: people, ...(strangers ? { strangers } : {}) }
@@ -129,9 +130,13 @@ export async function readCommit(around: Around, repository: string, commit: str
   return { ...request, sheet, former }
 }
 
-/** Who sent this commit straight to main? The first push that brought it. */
+/** The last pushes to a branch, the newest first. GitHub gives a hundred at most, and a page number changes nothing there. */
+const pushesTo = async (github: GitHub, repository: string, branch: string): Promise<any[]> => [...(await github.get(repository, `activity?ref=${encodeURIComponent(`refs/heads/${branch}`)}&per_page=100`)).json as any[]]
+
+/** Who sent this commit straight to main? The first push that brought it. Did nobody ever take main back? Then it came only once, and from the newest one on we find it sooner. */
 async function pusher(github: GitHub, repository: string, commit: string): Promise<Account[]> {
-  const pushes = (await github.all(repository, 'activity?ref=refs/heads/main', { most: 500 })).reverse()
+  const pushes = await pushesTo(github, repository, 'main')
+  if (!pushes.every(p => ['push', 'pr_merge', 'branch_creation'].includes(p.activity_type))) pushes.reverse()
   for (const { before, after, actor } of pushes) {
     if (after !== commit && (/^0+$/.test(before) || !((await github.get(repository, `compare/${before}...${after}`, { missing: true })).json?.commits ?? []).some((c: any) => c.sha === commit))) continue
     return [actor ?? GONE]
@@ -148,7 +153,7 @@ function whoIn(company: Company, sent: Account[]): { people: string[], strangers
 /** Whoever sent the commits of this branch to GitHub. The names inside the commits say nothing: anybody can write any name there. Empty: nobody can tell. */
 export async function senders(github: GitHub, repository: string, pull: Pull): Promise<Account[]> {
   if (!own(pull)) return []                                                             // from a copy outside
-  const all = await github.all(repository, `activity?ref=${encodeURIComponent(`refs/heads/${pull.head.ref}`)}`)
+  const all = await pushesTo(github, repository, pull.head.ref)
   // Newest first. A branch of the same name may have lived and gone before.
   if (pull.merged_at && all[0]?.activity_type === 'branch_deletion') all.shift()       // it went away after the merge
   const gone = all.findIndex(a => a.activity_type === 'branch_deletion'), now = gone < 0 ? all : all.slice(0, gone)

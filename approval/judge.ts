@@ -195,7 +195,7 @@ function title(change: Change, c: Company, needs: Verdict['needs'], problems: st
 /** What somebody hears who is not one of those we ask. Undefined: their yes counts. */
 export function mayNot(change: Change, company: Company, facts: Facts, me: Yes): string | undefined {
   // A yes from before we know whose change it is would be asked again a minute later.
-  if (change.unknown) return 'Not yet. GitHub does not say who sent this, so we don\'t know whom to ask. It takes about a minute. Then open this page again.'
+  if (change.unknown) return 'Not yet. GitHub does not say who sent this, so we don\'t know whom to ask. Mostly that takes a minute, sometimes longer. Then open this page again.'
   const rehearsal = isRehearsal(change, company), c = rehearsal ? company : realCompany(company, facts.real), team = ownerOf(change, company)
   const verdict = judge(change, company, facts), open = verdict.needs.filter(n => n.by.length < n.count)
   if (!open.length) return verdict.needs.length ? 'Everybody who was asked has said yes already.' : 'No yes is needed here.'

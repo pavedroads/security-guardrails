@@ -14,6 +14,8 @@ export class Around {
   #files = new Map<string, { files: Map<string, string>, broken: string[] }>()
   #had?: World
   #companyOrg = new Map<string, string>()
+  /** Since when GitHub names an older commit of `main` than the one that we have seen, for each repository. */
+  #older = new Map<string, number>()
   #apps: Company['apps'] = new Map()
   constructor(options: Options) { this.#o = options; options.github.names = repository => onGitHub({ apps: this.#apps }, repository) }
 
@@ -40,7 +42,8 @@ export class Around {
     const { github, keep, hasKey, now = () => new Date() } = this.#o, strangers: World['strangers'] = []
     const companyOrg = await this.#believed('company-org', strangers), securityGuardrails = await this.#believed('security-guardrails', strangers)
     // What stands in platform-deployments runs, whoever put it there: the clusters follow it, and not us. So this only tells Security, and nothing here waits for the answer.
-    await this.#believed('platform-deployments', strangers).catch(() => undefined)
+    // While GitHub says nothing about it, what we knew still holds. Nobody can say then that it is over.
+    await this.#believed('platform-deployments', strangers).catch(() => { strangers.push(...(this.#had?.strangers ?? JSON.parse(keep.fact('came past us') ?? '[]') as World['strangers']).filter(s => s.repository === 'platform-deployments' && !keep.fact(`agreed ${kept(s.repository)} ${s.commit}`))) })
     const { files, broken } = await this.#read('company-org', companyOrg, path => /^([a-z-]+|teams\/[a-z0-9-]+)\.yaml$/.test(path))
     const { files: lists, broken: more } = await this.#read('security-guardrails', securityGuardrails, path => /^(build-versions|blocked|rules\/sec-03)\.yaml$/.test(path))
     const company = readCompany(files, now())
@@ -66,8 +69,11 @@ export class Around {
     const { github, keep } = this.#o, name = `believed ${repository}`, head = String((await github.get(repository, 'commits/main')).json.sha)
     const had = keep.fact(name)
     if (!had || !keep.fact('first key')) { keep.setFact(name, head); return head }
-    if (had === head) return head
-    const { json } = await github.get(repository, `compare/${had}...${head}`)
+    if (had === head) { this.#older.delete(repository); return head }
+    // In pages GitHub gives the oldest commits first. So none is passed over, and what does not fit here comes with the next look.
+    const { status, json } = await github.get(repository, `compare/${had}...${head}?per_page=100`, { missing: true })
+    // An older main than the one we know is an answer that comes late, or somebody else looked at the same time and was faster. One that GitHub can't compare may be too new for it. After a minute it is neither: then somebody has moved main.
+    if (status !== 200 || json.status === 'behind') { const since = this.#older.get(repository) ?? Date.now(); this.#older.set(repository, since); if (Date.now() - since < 60_000) return had } else this.#older.delete(repository)
     if (json.status !== 'ahead') { strangers.push({ repository, commit: head }); return had }
     let last = had
     for (const commit of json.commits) {
@@ -113,9 +119,7 @@ export const companyOrgWaits = ({ strangers }: Pick<World, 'strangers'>): string
 export async function cameThrough(github: GitHub, keep: Pick<Keep, 'fact' | 'wasLetIn'>, app: number, repository: string, commit: string): Promise<string | undefined> {
   const agreed = keep.fact(`agreed ${kept(repository)} ${commit}`)   // or did somebody read it afterwards, on our page?
   if (agreed) return agreed
-  const pulls = (await github.get(repository, `commits/${commit}/pulls`)).json
-  for (const pull of pulls) {
-    if (pull.merge_commit_sha !== commit || pull.base?.ref !== 'main' || !pull.merged_at) continue
+  for (const pull of await github.mergedAs(repository, commit)) {
     const { json } = await github.get(repository, `commits/${pull.head.sha}/check-runs?check_name=approval&app_id=${app}&filter=latest`)
     const check = json.check_runs.find((c: any) => c.app?.id === app && c.status === 'completed' && ['success', 'neutral'].includes(c.conclusion))
     if (check) return String(check.output?.title ?? 'It was let in here')
