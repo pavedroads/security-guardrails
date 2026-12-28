@@ -179,6 +179,18 @@ describe('Any approver of the team puts it live', () => {
     assert.match(r.check(head).title, says)
     assert.deepEqual(await r.permits(r.two), [])
   })
+  test('several look at the same moment: each of them sees every proof, and the yes counts', async t => {
+    const r = await release(t), { head } = r.put(r.text('production', 'v1.1.0', r.two, 'R-1077'))
+    await r.approval.round()
+    const sofia = await r.visitor('sofia-marques'), yuki = await r.visitor('yuki-tanaka'), store = r.store.registry, document = store.document.bind(store)
+    let reads = 0
+    store.document = async (repository, digest) => { if (digest === r.two && reads++ % 2) await new Promise(done => setTimeout(done, 60)); return document(repository, digest) }
+    const pages = await Promise.all(Array.from({ length: 20 }, (_, i) => new Promise(done => setTimeout(done, i * 4)).then(() => (i % 2 ? yuki : sofia).page('R-1077'))))
+    assert.deepEqual(pages.map(page => /ready, until/.test(page.text)), pages.map(() => true))
+    await Promise.all([r.approval.round(), sofia.yes('R-1077', r.key('sofia-marques'))])
+    await r.approval.round()
+    assert.equal(r.check(head).state, 'neutral')
+  })
   test('a change that nobody else has read gets its yes afterwards, and then the release goes on', async t => {
     const r = await release(t, { unread: true }), { head } = r.put(r.text('production', 'v1.1.0', r.two, 'R-1077')), id = `product-api-refunds/${r.commit}`
     await r.approval.round()

@@ -10,7 +10,7 @@ import type { Keep } from './keep.ts'
 import { answerLook } from './look-answer.ts'
 import { clock } from './page.ts'
 import { type Key, permitImage, permitSecret } from './permit.ts'
-import { BUILD_RECORD, CannotLook, type Checker, NoProof, PARTS_LIST, READY, type Statement, besideImage, workflow } from './proofs.ts'
+import { BUILD_RECORD, type Checker, NoProof, PARTS_LIST, READY, type Statement, besideImage, workflow } from './proofs.ts'
 import { Missing, type Registry, isDigest } from './registry.ts'
 import type { Cell, Request } from './requests.ts'
 import { plain } from './sheet.ts'
@@ -22,6 +22,7 @@ export const MINUTES = 30, RESULTS = 'security-scanning-results'
 /** Did one of our Apps make this commit on GitHub, signed by GitHub? A name inside a commit alone says nothing: anybody can write any name there. */
 const made = (c: any, parents: number, ...apps: (keyof typeof robots)[]): boolean => c?.commit?.verification?.verified === true && isRobot(c.committer, 'web-flow') && isRobot(c.author, ...apps) && c.parents?.length === parents
 /** `numbers`: the repositories that GitHub has under a name of this app, each with its number (desk.ts). */
+type Stored = Awaited<ReturnType<typeof besideImage>>['image']
 type Options = { github: GitHub, numbers: (app: App) => Promise<{ name: string, number: string }[]>, keep: Pick<Keep, 'fact' | 'setFact' | 'wasLetIn'>, address: string, store: Registry, key: Key, check: Checker, organisation: string, app: number, lookTool?: string, now?: () => Date }
 
 export function production({ github, numbers, keep, address, store, key, check, organisation, app, lookTool, now = () => new Date() }: Options): Production {
@@ -110,24 +111,24 @@ export function production({ github, numbers, keep, address, store, key, check, 
     return fine(what, all.length ? all.length === 1 ? 'one change, let in here' : `${all.length} changes, each let in here` : 'only the first files, which Pave put there')
   }
 
-  async function scanner(image: string): Promise<{ until: string, looked: string, exceptions: string[] } | undefined> {
+  /** `stored` is the image as our store has it. Whoever asks brings it along, because several looks run side by side. */
+  async function scanner(image: string, stored: Stored): Promise<{ until: string, looked: string, exceptions: string[] } | undefined> {
     const { status, json } = await github.get('security-scanning', `attestations/${image}?per_page=100&predicate_type=${encodeURIComponent(READY)}`, { missing: true, rights: { attestations: 'read', metadata: 'read' } })
     let newest: { until: string, looked: string, exceptions: string[] } | undefined
     for (const { bundle } of status === 404 ? [] : json.attestations ?? []) {
       try {
-        const { predicate } = await check(await imageOf(image), [bundle], { type: READY, signers: [workflow('security-scanning', 'look.yml', 'main')], repository: 'security-scanning', branch: 'main' })
+        const { predicate } = await check(stored, [bundle], { type: READY, signers: [workflow('security-scanning', 'look.yml', 'main')], repository: 'security-scanning', branch: 'main' })
         if (predicate.image === image && (!newest || predicate.until > newest.until)) newest = { until: String(predicate.until), looked: String(predicate.looked), exceptions: (predicate.exceptions ?? []).map(String) }
       } catch (error) { if (!(error instanceof NoProof)) throw error }
     }
     return newest
   }
-  const images = new Map<string, Awaited<ReturnType<typeof besideImage>>['image']>()
-  const imageOf = async (image: string) => images.get(image) ?? Promise.reject(new CannotLook('the image was not read yet'))
 
   async function look(request: Request, world: World): Promise<Proof[]> {
     const cell = request.cell!, out: Proof[] = []
     if (!isDigest(cell.image)) return out
-    try { images.clear(); images.set(cell.image, (await besideImage(store, repo(cell.app), cell.image)).image) } catch { return [holds('Image', 'This image is not in our store yet')] }
+    let stored: Stored
+    try { stored = (await besideImage(store, repo(cell.app), cell.image)).image } catch { return [holds('Image', 'This image is not in our store yet')] }
     let built: Statement | undefined
     try {
       built = await record(cell.app, cell.image, world, BUILD_RECORD)
@@ -161,7 +162,7 @@ export function production({ github, numbers, keep, address, store, key, check, 
     for (const one of staging) { if (one.image !== cell.image) break; since = one.at }
     if (long(since)) out.push(fine('Staging', `since ${clock(since!)}`))
     else instead('Staging', since ? `It runs in staging only since ${clock(since)}, and not for ${MINUTES} minutes` : 'It has not run in staging')
-    const said = await scanner(cell.image)
+    const said = await scanner(cell.image, stored)
     if (said && Date.parse(said.until) > now().getTime()) out.push(fine('The scanner', `ready, until ${clock(said.until)}${said.exceptions.length ? `, with ${said.exceptions.join(', ')}` : ''}`))
     else if (said) out.push(holds('The scanner', `The scanner said "ready" at ${clock(said.looked)}, and that counts for 48 hours. The scanner has to look again`))
     else if (long(since) || long(built?.at)) instead('The scanner', 'The scanner has not looked at it')
