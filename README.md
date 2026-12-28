@@ -8,7 +8,7 @@ The rules are files. The yes is given by a person, with a second factor, on a ma
 
 *Its source is [ten-rules.drawio](docs/drawings/ten-rules.drawio), and [this is how to change it](https://pavedroads.github.io/company-handbook/do/change-a-drawing/).*
 
-**Not there yet:** the yes of a real person. So far invented people say it, with keys for trying, and each of them is called a rehearsal. GitHub asks for our check in the five apps and in `platform-deployments`, and not yet in the other repositories. The clusters take nothing from our versions yet: they read `blocked.yaml` from `main`. And no program looks at SEC-05, SEC-06 and SEC-07 every day yet.
+**Not there yet:** the yes of a real person to a version for production. So far invented people say that one, with keys for trying, and each of them is called a rehearsal. On 28 December 2026 the owner of this organisation gave the first three real yeses, to other changes. GitHub asks for our check in the five apps, in `company-specs` and in `platform-deployments`, and not yet in the other repositories. The clusters take nothing from our versions yet: they read `blocked.yaml` from `main`. And no program looks at SEC-05, SEC-06 and SEC-07 every day yet.
 
 This repository belongs to Security. It is one of several that make up [Paved Roads](https://github.com/pavedroads), a small and complete example of a developer platform. Licence: [MIT](LICENSE).
 
@@ -62,14 +62,14 @@ On that machine:
 ```sh
 approval/send ./machine ssh approval   # from your own computer: packs this folder and installs it there
 journalctl -u approval                 # what it did
-# The very first passkey of all, with two people present: the first line shows its number, the second one confirms it
+# The very first passkey of all, with two people present, or one while there is only one: the first line shows its number, the second one confirms it
 sudo -u approval /opt/node/bin/node /opt/approval/now/first-key.ts /var/lib/approval/approval.db ACCOUNT
 sudo -u approval /opt/node/bin/node /opt/approval/now/first-key.ts /var/lib/approval/approval.db ACCOUNT NUMBER
 ```
 
 The first day, in this order:
-1. Make the first real passkey on <http://approve.pavedroads.localhost:7080/keys>, and confirm it with the two lines above. Each of them says what comes next. From then on, what is on main in `company-org` and `security-guardrails` counts only when it came through here.
-2. In `settings/rules/where.yaml` of `company-org`, take one repository after the other out of the list at `approval`: first one that nobody needs that day, `security-guardrails` and `company-org` last. From then on GitHub merges nothing there without our check.
+1. Make the first real passkey on <http://approve.pavedroads.localhost:7080/keys>, and confirm it with the two lines above. Each of them says what comes next. From then on, what is on main in `company-org` and `security-guardrails` counts only when it came through here. This step was done on 28 December 2026.
+2. In `settings/rules/where.yaml` of `company-org`, take one repository after the other out of the list at `approval`: first one that nobody needs that day, `security-guardrails` and `company-org` last. From then on GitHub merges nothing there without our check. The first one was `company-specs`, on 28 December 2026.
 
 Each change in each repository has that check already (`"everywhere": true` in `approval/settings.json`). It stays on: a rule that asks for a check that never comes shuts a repository for everybody.
 

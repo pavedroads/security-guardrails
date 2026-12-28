@@ -1,4 +1,4 @@
-// The very first passkey is confirmed by hand, at the console of the approval machine, with two people present. All later ones are confirmed on the page.
+// The very first passkey is confirmed by hand, at the console of the approval machine, with two people present, or one while there is only one. All later ones are confirmed on the page.
 // node first-key.ts FILE ACCOUNT        shows the passkeys that wait for this account
 // node first-key.ts FILE ACCOUNT ID     confirms exactly that one
 import { Passkeys } from './passkeys.ts'

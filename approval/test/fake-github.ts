@@ -25,7 +25,17 @@ export class FakeGitHub {
   asked: string[] = []
   /** Names that GitHub gives no issue to: the account has another name by now, or never came in. It refuses the whole issue then. */
   unknown = new Set<string>()
+  /** For some seconds after a merge GitHub names no pull request for the new commit, as seen on 28 December 2026. */
+  late = false
   down = false
+  /** These questions get no answer, and all others do. */
+  broken?: RegExp
+  /** The next question like this one is answered at once, and the answer arrives only when the time has come. */
+  held?: { question: RegExp, until: Promise<unknown> }
+  /** What it still calls main in a repository, while its answers come late. */
+  older = new Map<string, string>()
+  /** Without pages it shows no more commits than this between two, and always the newest. */
+  newest = 250
   /** How many milliseconds an answer takes, and how many questions were on their way at the same time. */
   slow = 0
   most = 0
@@ -101,8 +111,11 @@ export class FakeGitHub {
     let text = ''; for await (const part of q) text += part
     const url = new URL(q.url, 'http://x'), body = text ? JSON.parse(text) : undefined, query = url.searchParams
     this.asked.push(`${q.method} ${q.url}`)
-    const send = (status: number, json: unknown): void => { const said = typeof json === 'string' ? json : JSON.stringify(json), mark = `"${sha(said)}"`; q.headers['if-none-match'] === mark ? a.writeHead(304).end() : a.writeHead(status, { etag: mark }).end(said) }
-    if (this.down) return send(502, {})
+    const held = this.held?.question.test(q.url) ? this.held.until : undefined
+    if (held) this.held = undefined
+    const answer = (status: number, json: unknown): void => { const said = typeof json === 'string' ? json : JSON.stringify(json), mark = `"${sha(said)}"`; q.headers['if-none-match'] === mark ? a.writeHead(304).end() : a.writeHead(status, { etag: mark }).end(said) }
+    const send = (status: number, json: unknown): void => { if (held) void held.then(() => answer(status, json)); else answer(status, json) }
+    if (this.down || this.broken?.test(q.url)) return send(502, {})
     if (url.pathname === '/app/installations') return send(200, [{ id: 7, account: { login: 'pavedroads' } }])
     if (url.pathname.endsWith('/access_tokens')) {
       const of = body?.repositories?.[0]
@@ -119,7 +132,11 @@ export class FakeGitHub {
     const by = (c: Commit): Account => repo.activity.find(x => x.after === c.sha)?.actor ?? account('')
     const show = (c: Commit): any => ({ sha: c.sha, html_url: `https://github.com/pavedroads/${[...this.repos].find(([, r]) => r === repo)![0]}/commit/${c.sha}`, commit: { message: c.message ?? `Change ${c.sha.slice(0, 4)}`, committer: { date: c.date }, verification: { verified: !c.unsigned } }, author: by(c), committer: c.pen ?? (by(c).login.endsWith('[bot]') ? account('web-flow') : by(c)), parents: c.parent ? [{ sha: c.parent }] : [] })
     let m: RegExpExecArray | null
-    if (rest === 'pulls') return send(200, page(repo.pulls.filter(p => (query.get('state') === 'all' || p.state === (query.get('state') ?? 'open')) && (!query.get('head') || query.get('head') === `${p.head.repo?.full_name.split('/')[0]}:${p.head.ref}`))))
+    if (rest === 'pulls') {
+      // As GitHub does it: the newest ones first, unless somebody wants another order.
+      const sort = query.get('sort') ?? 'created', up = (query.get('direction') ?? (sort === 'created' ? 'desc' : 'asc')) === 'asc' ? 1 : -1, at = (p: any): number => sort === 'updated' ? Date.parse(p.updated_at ?? p.merged_at ?? '') || 0 : p.number
+      return send(200, page(repo.pulls.filter(p => (query.get('state') === 'all' || p.state === (query.get('state') ?? 'open')) && (!query.get('base') || query.get('base') === p.base.ref) && (!query.get('head') || query.get('head') === `${p.head.repo?.full_name.split('/')[0]}:${p.head.ref}`)).toSorted((a, b) => (at(a) - at(b) || a.number - b.number) * up)))
+    }
     if ((m = /^pulls\/(\d+)$/.exec(rest))) return repo.pulls[Number(m[1]) - 1] ? send(200, repo.pulls[Number(m[1]) - 1]) : send(404, {})
     if ((m = /^pulls\/(\d+)\/files$/.exec(rest))) {
       const p = repo.pulls[Number(m[1]) - 1], after = find(p.head.sha)!.tree, mine = line(p.head.sha), before = line('main').find(c => mine.some(x => x.sha === c.sha))!.tree
@@ -127,20 +144,21 @@ export class FakeGitHub {
       return send(200, page(paths.map(filename => ({ filename, sha: sha(after[filename] ?? ''), status: before[filename] === undefined ? 'added' : after[filename] === undefined ? 'removed' : 'modified', additions: 1, deletions: 1, patch: [...(before[filename] ?? '').split('\n').filter(l => l && !(after[filename] ?? '').split('\n').includes(l)).map(l => `-${l}`), ...(after[filename] ?? '').split('\n').filter(l => l && !(before[filename] ?? '').split('\n').includes(l)).map(l => `+${l}`)].join('\n') }))))
     }
     if ((m = /^compare\/(.+)\.\.\.(.+)$/.exec(rest))) {
-      const head = line(m[2]!), base = line(m[1]!), common = base.find(b => head.some(h => h.sha === b.sha))!
-      const commits = head.slice(0, head.findIndex(h => h.sha === common.sha)).reverse()
-      return send(200, { status: common.sha === base[0]!.sha ? (commits.length ? 'ahead' : 'identical') : 'diverged', merge_base_commit: { sha: common.sha }, commits: commits.map(show), total_commits: commits.length })
+      const head = line(m[2]!), base = line(m[1]!), common = base.find(b => head.some(h => h.sha === b.sha))
+      if (!common) return send(404, { message: 'No common ancestor', status: '404' })
+      const commits = head.slice(0, head.findIndex(h => h.sha === common.sha)).reverse(), pages = query.has('per_page') || query.has('page')
+      return send(200, { status: common.sha === base[0]!.sha ? (commits.length ? 'ahead' : 'identical') : commits.length ? 'diverged' : 'behind', merge_base_commit: { sha: common.sha }, commits: (pages ? page(commits) : commits.slice(-this.newest)).map(show), total_commits: commits.length })
     }
     if ((m = /^contents\/(.+)$/.exec(rest))) { const file = find(query.get('ref') ?? 'main')?.tree[decodeURIComponent(m[1]!)]; return file === undefined ? send(404, {}) : send(200, file) }
     if ((m = /^git\/trees\/(.+)$/.exec(rest))) return send(200, { truncated: false, tree: Object.keys(find(m[1]!)!.tree).map(path => ({ path, type: 'blob' })) })
-    if (rest === 'activity') return send(200, page(repo.activity.filter(x => x.ref === query.get('ref'))))
+    if (rest === 'activity') return send(200, repo.activity.filter(x => x.ref === query.get('ref')).slice(0, Number(query.get('per_page') ?? 30)))       // no page numbers, as at GitHub
     if (rest === 'actions/runs') { const all = repo.runs.filter(r => r.head_sha === query.get('head_sha')); return send(200, { workflow_runs: page(all) }) }
     if ((m = /^attestations\/(sha256:[0-9a-f]{64})$/.exec(rest))) return repo.proofs[m[1]!] ? send(200, { attestations: repo.proofs[m[1]!]!.map(bundle => ({ bundle })) }) : send(404, {})
     if (rest === 'commits') return send(200, page(line(query.get('sha') ?? 'main').filter((c, i, all) => !query.get('path') || c.tree[query.get('path')!] !== all[i + 1]?.tree[query.get('path')!]).map(show)))
-    if ((m = /^commits\/([^/]+)\/pulls$/.exec(rest))) return send(200, repo.pulls.filter(p => p.merge_commit_sha === m![1]))
+    if ((m = /^commits\/([^/]+)\/pulls$/.exec(rest))) return send(200, this.late ? [] : repo.pulls.filter(p => p.merge_commit_sha === m![1]))
     if ((m = /^commits\/([^/]+)\/check-runs$/.exec(rest))) return send(200, { check_runs: repo.checks.filter(c => c.head_sha === find(m![1]!)?.sha && c.name === query.get('check_name')).slice(-1) })
     if ((m = /^commits\/([^/]+)$/.exec(rest))) {
-      const c = find(m[1]!), before = c?.parent ? repo.commits.get(c.parent)!.tree : {}
+      const c = find(m[1] === 'main' && this.older.get(byName) || m[1]!), before = c?.parent ? repo.commits.get(c.parent)!.tree : {}
       if (!c) return send(404, {})
       const paths = [...new Set([...Object.keys(before), ...Object.keys(c.tree)])].filter(k => before[k] !== c.tree[k])
       return send(200, { ...show(c), files: paths.map(filename => ({ filename, status: before[filename] === undefined ? 'added' : c.tree[filename] === undefined ? 'removed' : 'modified', additions: 1, deletions: 0 })) })

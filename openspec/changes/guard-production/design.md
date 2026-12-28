@@ -65,8 +65,8 @@ Only these pass without a yes from anybody else, and only when Pave opened them:
 ## Not tried yet
 
 - What a red `approval`, set by hand, holds up. (That a green one set by hand lets nothing in was seen on 25 December.)
-- Who sent a commit: after a forced push, from a fork, for a suggestion taken on GitHub's page.
-- A passkey that lies in a real laptop or phone, also through SSH. (One that a browser made up works on `approve.pavedroads.localhost:7080` without a certificate.)
+- Who sent a commit: from a fork, for a suggestion taken on GitHub's page, and after a forced push by a second person. After a forced push by the writer our check named the right one, on 27 December 2026.
+- A passkey of each kind, one in a laptop and one in a phone, also through SSH. (The first real one works on `approve.pavedroads.localhost:7080` without a certificate. Seen on 28 December 2026.)
 
 ## Open Questions
 

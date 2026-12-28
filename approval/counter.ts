@@ -1,7 +1,7 @@
 // The counter between two users of this machine. pave-outside looks at everything, and holds no password. What it may do at GitHub it asks for here.
 // systemd starts this as the user `approval` for each question, with the connection as its input and output (pave-counter.socket). So it answers also while the approval service stands still.
 //   token product-api-refunds   a token for this one repository and one hour. It reads files and writes issues, so nobody can set the check "approval" with it, or sign a permit
-//   past                        what came past us in `company-org` and `security-guardrails`, for the alarm to Security
+//   past                        what came past us in `company-org`, `security-guardrails` and `platform-deployments`, for the alarm to Security
 //   looks                       the permits for a look into production that hold now, for whoever is on call. They tell no name and no reason
 import { readFileSync } from 'node:fs'
 import { connect } from 'node:net'

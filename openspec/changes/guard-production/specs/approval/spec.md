@@ -68,6 +68,11 @@ The writer SHALL be the person whose account sent the commits to GitHub, never t
 - **WHEN** each of them sends commits
 - **THEN** those of the new name count as Leila's, and two of us have to read those of the old name
 
+#### Scenario: GitHub does not say yet who sent it
+- **WHEN** Pave opened a release, and GitHub does not say for ten minutes who sent its commit
+- **THEN** nobody can say yes, and nothing passes
+- **AND** it goes on by itself as soon as GitHub says it
+
 ### Requirement: The buddy team steps in when nobody is there
 When nobody of the team can give a yes, because they are gone or `away` in the team file, the approval service SHALL ask the buddy team that this team named, for every kind of yes. While an approver of the team is there, the buddy team SHALL not put its apps live. The buddy team of Security is Platform. Platform also SHALL stand in for a buddy team that does not exist yet.
 
@@ -172,11 +177,20 @@ What the approval service writes down SHALL stand under the name of the app. Whe
 - **AND** when the new name came into `company-org` past us, it says that Security has to look at that first
 
 ### Requirement: Only what came through here counts
-The files on `main` of `company-org` and `security-guardrails` SHALL decide who may say yes, never those in the pull request. A commit there that the approval service did not let in SHALL call Security, and count for nothing until they have said yes to it on the page.
+The files on `main` of `company-org` and `security-guardrails` SHALL decide who may say yes, never those in the pull request. A commit there that the approval service did not let in SHALL call Security, and count for nothing until they have said yes to it on the page. One in `platform-deployments` SHALL call Security too. While Security is invented, it SHALL call an owner.
 
 #### Scenario: An owner for three minutes
 - **WHEN** a thief with an owner's sign-in switches the rule of `company-org` off, pushes the line `evil: approver`, and switches it on again
 - **THEN** within two minutes Amara and Daniel are called, and a yes from `evil` counts for nothing
+
+#### Scenario: A merge a moment ago
+- **WHEN** a change that has its yes was merged seconds ago, and GitHub does not find its pull request by the commit yet
+- **THEN** the commit counts, and nobody is called
+
+#### Scenario: GitHub falls silent
+- **GIVEN** a commit in `platform-deployments` came past us, and Security was called
+- **WHEN** GitHub does not answer for an hour
+- **THEN** nobody says that it is over
 
 ### Requirement: A robot's version lines need one approver
 When every commit comes from Dependabot or `upkeep` and only version lines changed, one approver SHALL be enough. At level 3 Pave may then merge without a person, but never a new major version, a new maker or the end of a base. The approval service SHALL decide this itself, from the changed lines. Two of us SHALL read a robot's change in `company-org`, `platform-workflows`, `security-guardrails`, `platform-clusters` and `platform-agents`, and any line that is no version.

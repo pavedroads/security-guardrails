@@ -83,6 +83,10 @@ describe('The check from outside', () => {
     const mistake = await begin(t, { 'teams/checkout.yaml': 'name: [checkout\n' })
     mistake.it.alerts.push(FAIL); await mistake.minutes(1)
     assert.match(mistake.issues('product-api-refunds')[0].body, /On call: Yuki Tanaka, then Mateo Ruiz \(invented\)\./, 'a mistake in one file takes no name away')
+    const owners = await begin(t, { 'strong-accounts.yaml': 'github: {platform: [\n' })
+    owners.it.alerts.push(FAIL); owners.it.past = [{ repository: 'company-org', commit: 'abcdef0123' }]; await owners.minutes(1)
+    assert.match(owners.issues('product-api-refunds')[0].body, /On call: Yuki Tanaka, then Mateo Ruiz \(both invented, the owner reads this\)\./, 'nor does one in the list of owners')
+    assert.match(owners.issues('company-org')[0].body, /For Security: Amara Mensah or Daniel Cho \(both invented, the owner reads this\)\./)
     assert.match(nobody.issues('product-api-refunds')[0].body, /Everybody who is on call this week is away\. Whoever reads this first, takes it\./)
   })
   test('a real account on call gets the at sign and the issue', async t => {
@@ -395,14 +399,23 @@ describe('The check from outside', () => {
     await s.minutes(2)
     assert.equal(s.issues('platform-clusters')[0].state, 'closed', 'one that comes back waits for the morning too')
   })
-  test('an alarm for Security says in public only where to look', async t => {
+  test('an alarm for Security says in public only where to look, and calls an owner while Security is invented', async t => {
     const s = await begin(t)
     s.it.past = [{ repository: 'company-org', commit: 'abcdef0123' }]
     await s.minutes(1)
     const [issue] = s.issues('company-org')
     assert.equal(issue.title, 'Alarm: something for Security')
     assert.doesNotMatch(JSON.stringify(issue), /abcdef|came past/)
-    assert.match(issue.body, /For Security: Amara Mensah or Daniel Cho \(both invented, the owner reads this\)\./)
+    assert.match(issue.body, /For Security: Amara Mensah \(invented\), Daniel Cho \(invented\) or @an-owner\./)
+    assert.deepEqual(issue.assignees, ['an-owner'])
+  })
+  test('somebody real is in Security: an alarm for Security calls them, and no owner beside them', async t => {
+    const s = await begin(t, workFiles({ 'strong-accounts.yaml': 'github: {platform: tom-okafor, security: elin-berg}\n' }))
+    s.it.past = [{ repository: 'company-org', commit: 'abcdef0123' }]
+    await s.minutes(1)
+    const [issue] = s.issues('company-org')
+    assert.match(issue.body, /For Security: @amara-mensah or @daniel-cho\./)
+    assert.deepEqual(issue.assignees, ['amara-mensah', 'daniel-cho'])
   })
   test('it leaves a sign of life every ten minutes, always in the same closed issue', async t => {
     const s = await begin(t), signs = () => s.issues('security-guardrails').map(i => [i.state, /<!-- looked (\S+) -->/.exec(i.body)?.[1]])

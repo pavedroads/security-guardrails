@@ -18,6 +18,8 @@ export class GitHub {
   readonly #tokens = new Map<string, { token: string, until: number }>()
   readonly #known = new Map<string, { mark: string, answer: Answer }>()
   readonly #none = new Map<string, number>()
+  /** When we asked about a commit for the first time. */
+  readonly #met = new Map<string, number>()
   #installation = 0
   /** What is left of our questions for this hour. */
   left = 5000
@@ -109,6 +111,16 @@ export class GitHub {
       if (some.length < 100) return out
       if (out.length >= most) throw new Said(`${path} has more than ${most} entries`, 0)
     }
+  }
+
+  /** The pull requests that ended as this commit on main, or on any branch with `anywhere`. For some seconds after a merge GitHub does not find them by the commit. So for the first two minutes we also look through the 50 closed ones that changed last: there each merge that we measured stood within a second.
+   *  After that the first answer knows it or nobody does, and nothing waits for the second one any more. */
+  async mergedAs(repository: string, commit: string, anywhere = false): Promise<any[]> {
+    const those = async (path: string): Promise<any[]> => ((await this.get(repository, path)).json as any[]).filter(p => p.merge_commit_sha === commit && (anywhere || p.base?.ref === 'main') && p.merged_at)
+    if (this.#met.size > 3000) this.#met.clear()
+    if (!this.#met.has(commit)) this.#met.set(commit, Date.now())
+    const first = await those(`commits/${commit}/pulls`)
+    return first.length || Date.now() - this.#met.get(commit)! > 120_000 ? first : those('pulls?state=closed&base=main&sort=updated&direction=desc&per_page=50')
   }
 
   /** Every repository that this App may see. */

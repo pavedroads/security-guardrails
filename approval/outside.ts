@@ -106,7 +106,7 @@ export class Outside {
     const { github } = this.#o, files = new Map<string, string>()
     try {
       const { json } = await github.get('company-org', 'git/trees/main?recursive=1'), teams: string[] = json.tree.map((f: any) => String(f.path)).filter((p: string) => /^teams\/[a-z0-9-]+\.yaml$/.test(p))
-      for (const path of ['accounts.yaml', 'repositories.yaml', 'rota.yaml', ...teams]) { const text = await github.file('company-org', path, 'main'); if (text !== undefined) files.set(path, text) }
+      for (const path of ['accounts.yaml', 'strong-accounts.yaml', 'repositories.yaml', 'rota.yaml', ...teams]) { const text = await github.file('company-org', path, 'main'); if (text !== undefined) files.set(path, text) }
       try { return readCompany(files, this.#o.now()) } catch {
         // One team's file with a mistake in it takes nobody else's name away. Then we don't know who of them is away.
         for (const path of teams) if (path !== 'teams/security.yaml' && path !== 'teams/platform.yaml') files.delete(path)
@@ -232,7 +232,7 @@ export class Outside {
     return out
   }
 
-  /** What the approval page has seen in `company-org` and `security-guardrails` that did not come through it. */
+  /** What the approval page has seen in `company-org`, `security-guardrails` and `platform-deployments` that did not come through it. */
   async #past(): Promise<Trouble[]> {
     return (await this.#o.past?.() ?? []).map(({ repository, commit }) => ({ key: `commit-came-past-us ${repository} ${commit}`, word: 'commit-came-past-us', says: '', since: this.#o.now().toISOString(), repository, tier: 'critical' as const, security: true as const }))
   }
@@ -297,7 +297,9 @@ export class Outside {
 
   text(trouble: Trouble, company?: Company, released = ''): { title: string, body: string, assignees: string[] } {
     const { look, now } = this.#o, today = now().toISOString().slice(0, 10), week = [...company?.rota ?? []].filter(([from]) => from <= today).sort(([a], [b]) => a < b ? 1 : -1)[0]?.[1]
-    const people = trouble.security ? (company?.teams.get('security')?.members ?? []).filter(m => m.role === 'security' && !m.away).map(m => m.name) : [week?.first, week?.second].filter((n): n is string => Boolean(n) && ![...company?.teams.values() ?? []].some(t => t.members.some(m => m.name === n && m.away)))
+    const security = (company?.teams.get('security')?.members ?? []).filter(m => m.role === 'security' && !m.away).map(m => m.name)
+    // Nobody can call an invented Security. Then an owner is called too, who stands in for it as long as that lasts.
+    const people = trouble.security ? [...security, ...security.some(p => company?.accounts.has(p)) ? [] : company?.owners ?? []] : [week?.first, week?.second].filter((n): n is string => Boolean(n) && ![...company?.teams.values() ?? []].some(t => t.members.some(m => m.name === n && m.away)))
     // A name with an at sign rings a bell at GitHub, and there an invented name can belong to a stranger.
     const real = people.filter(p => company?.accounts.has(p)), say = (p: string): string => real.includes(p) ? `@${p}` : quiet(full(p)), named = people.map(say), invented = people.filter(p => company && isInvented(company, p)).map(say)
     const who = !named.length ? `${week && !trouble.security ? 'Everybody who is on call this week is away.' : 'Nobody stands in the list of who is on call.'} Whoever reads this first, takes it.` : trouble.security ? `For Security: ${inPublic(named, invented, n => list(n, 'or'))}.` : `On call: ${inPublic(named, invented, n => n.join(', then '))}.${named[1] && !invented.includes(named[1]) ? ' No answer within ten minutes? Call the second one yourself.' : ''}`
