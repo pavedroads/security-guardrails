@@ -6,7 +6,9 @@ updates:
     directory: /
     schedule: {interval: weekly}
     cooldown: {default-days: 7}
-    groups: {small: {update-types: [minor, patch]}}
+    groups:
+      small: {update-types: [minor, patch]}
+      mends: {applies-to: security-updates, patterns: ["*"]} # all that mends a known flaw, in one request
   - package-ecosystem: github-actions # our pipeline
     directory: /
     schedule: {interval: weekly}
