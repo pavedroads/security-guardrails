@@ -51,6 +51,8 @@ Only these pass without a yes from anybody else, and only when Pave opened them:
 
 **Permits go into our own store,** because GitHub's registry takes nothing from an App. Only the one for a secret goes to Pave, with the answer. The store only takes additions, so it also keeps the last commits that came through here, and the day when a second real person first counted.
 
+**Alone, and no key for one's own work.** One person builds all of this so far. A touch of theirs on their own change adds no second pair of eyes. It only shows that they were there, and it holds up every step while they are away. So the owner decided on 28 December 2026: what they alone wrote in our own repositories passes without it. A release keeps its yes. The setting comes with the program (`approval/settings.json`), so no commit alone can switch it on. Looked at: taking their passkey away. Then nobody real could say yes to anything, and the four repositories that ask for a yes would wait for good.
+
 **One card, one list of cases, three programs.** The command checks files, Kyverno stands in the cluster, our scanner and a small program make the daily round. Looked at: one language for all, but then the command needs a cluster.
 
 ![The ten rules of Security, and the six places where they are checked: at your pull request, in staging, before a release, at each start, while a program runs, and every day. Most of them say no long before production. For two of them nobody can ask for an exception.](../../../docs/drawings/ten-rules.png)
@@ -60,6 +62,7 @@ Only these pass without a yes from anybody else, and only when Pave opened them:
 - [Whoever holds the approval machine holds every yes] → Two people open it, and each signature is compared with the run records.
 - [It is down, or the sign-in is, so nothing gets into any `main`] → One person goes back or stops by hand (`platform-clusters/delivery`).
 - [A writer touches no key, so an approver with a colleague's laptop can be both people] → We chose fewer steps. `touches: 2` in the card of SEC-03 asks the writer too.
+- [While one person builds alone, whoever has their sign-in at GitHub can change our lists and rules, and the types and partners that the clusters fetch from `main`. So can an agent that works with it] → A release still needs a key. Each change comes through a pull request and is written down, and the setting ends with the second real person.
 - [Without a certificate a program on a laptop can answer in place of our page] → Everybody named hears of each yes at once. Before a second real person comes, the page gets a certificate.
 
 ## Not tried yet
@@ -71,3 +74,4 @@ Only these pass without a yes from anybody else, and only when Pave opened them:
 ## Open Questions
 
 - One of two real people is gone without a last yes, and the other can't lower the number alone. Does the owner want a way out?
+- Two real people count, and one of them changes what guards everybody (`approval/`, `check/`, the shared build). That needs two readers who did not write it, and there is only one. Who is the third? It has to be settled before the second person comes.

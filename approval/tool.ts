@@ -11,6 +11,7 @@ import { Missing, type Registry } from './registry.ts'
 import type { Request } from './requests.ts'
 import type { Fact } from './sheet.ts'
 import { checkOf } from './table.ts'
+import { NO_KEY } from './judge.ts'
 import { cameThrough, type World } from './world.ts'
 
 type Thing = { name: string, digest: string }
@@ -53,9 +54,11 @@ export function versionLooks({ github, keep, address, store, check, organisation
       else if (json.total_commits > json.commits.length) holds('Changes', `There are ${json.total_commits} changes in it, more than we can look at. Bring them out in smaller steps`)
       else {
         const open: string[] = [], many = json.commits.length
-        for (const { sha } of json.commits) if (!await cameThrough(github, keep, app, ask.app, sha)) open.push(String(sha))
+        let bare = 0
+        for (const { sha } of json.commits) { const title = await cameThrough(github, keep, app, ask.app, sha); if (!title) open.push(String(sha)); else if (title.includes(NO_KEY)) bare++ }
         const count = open.length === many ? (many === 1 ? 'the change in it' : `any of the ${many} changes in it`) : `${open.length} of the ${many} changes in it`, where = `${address}/requests/${ask.app}/${open[0]}`
-        if (!open.length) fine('Changes', `${many === 1 ? 'one' : many} since ${since}, ${many === 1 ? '' : 'each '}let in here`)
+        if (!open.length && bare) only('Changes', `${bare < many ? `${bare} of the ${many} changes` : many === 1 ? 'The change' : `All ${many} changes`} since ${since} went in without a key, because one person built this alone. Your yes counts for ${bare === 1 ? 'it' : 'them'} too`)
+        else if (!open.length) fine('Changes', `${many === 1 ? 'one' : many} since ${since}, ${many === 1 ? '' : 'each '}let in here`)
         else if (world.alone) only('Changes', `Nobody else has read ${count}. You are the only real person here, so your yes counts for that too. The first one: ${where}`)
         else holds('Changes', `Nobody else has read ${count}. The first one can still be read at ${where}`)
       }

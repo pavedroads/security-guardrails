@@ -27,7 +27,7 @@ import { Around, companyOrgWaits } from './world.ts'
 
 export type Settings = {
   organisation: string, app: number, address: string, issuer: string, listen: string, api: string, site?: string, store: string, keyService: string
-  data: string, secrets: string, everywhere?: boolean, lookTool?: string, github?: string, byHand?: string, metrics?: string
+  data: string, secrets: string, everywhere?: boolean, aloneWithoutKey?: boolean, lookTool?: string, github?: string, byHand?: string, metrics?: string
 }
 class Stop extends Error { readonly status: number; constructor(status: number, say: string) { super(say); this.status = status } }
 const LATER = 'We can\'t look at this right now. It is not you, and nothing is lost. Try again in a minute.', NOT_OURS = 'This did not come from our own page.'
@@ -69,7 +69,7 @@ export class Approval {
     this.around = new Around({ github: this.github, keep: this.keep, app: settings.app, decide: this.hurry.decide, hasKey: account => this.passkeys.keysOf(account).some(k => !k.stand_in) })
     const production = parts.production?.(this)
     this.desk = new Desk({
-      github: this.github, keep: this.keep, around: this.around, organisation: settings.organisation, app: settings.app, address: settings.address, everywhere: settings.everywhere === true, hurry: this.hurry,
+      github: this.github, keep: this.keep, around: this.around, organisation: settings.organisation, app: settings.app, address: settings.address, everywhere: settings.everywhere === true, aloneWithoutKey: settings.aloneWithoutKey === true, hurry: this.hurry,
       asker: record => this.keep.record(record)?.asked?.person, ...(production ? { production } : {}), ...(parts.log ? { log: parts.log } : {}),
     })
     Object.assign(this.hurry, { around: this.around, desk: this.desk })

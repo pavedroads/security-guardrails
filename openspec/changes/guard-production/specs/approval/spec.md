@@ -117,7 +117,7 @@ A release of an app or a tool SHALL go out with the yes of one approver of the t
 - **THEN** it goes out, but not when one line in them is neither our starter code nor an answer of Ravi's
 
 ### Requirement: Nobody gives a right to themselves
-Whoever asks for a right SHALL need the yes of somebody else who may give it. A new account, approver or team needs one person from Security. The buddy of a new team hears of it, and nothing waits. A colleague or an app that changes team, or a team that changes its buddy, needs an approver of each team. Who agrees to anything else, from a budget to the end of an app, SHALL stand in one table (`design.md`), each row with a test.
+Whoever asks for a right SHALL need the yes of somebody else who may give it. A new account, approver or team needs one person from Security. The buddy of a new team hears of it, and nothing waits. A colleague or an app that changes team, or a team that changes its buddy, needs an approver of each team. Whoever is an approver in both asks Security. Who agrees to anything else, from a budget to the end of an app, SHALL stand in one table (`design.md`), each row with a test.
 
 #### Scenario: Owen becomes an approver
 - **WHEN** Sofia asks that Owen becomes an approver of Checkout
@@ -227,7 +227,7 @@ People SHALL be counted from `company-org/accounts.yaml`: two accounts of one pe
 Real people are the owners in `company-org/strong-accounts.yaml`, who count for Platform and Security while these teams are invented, and everybody in a team that is not invented, once they have signed in. While one alone counts, one touch of theirs SHALL be enough, also for their own change, and `approval` ends as neutral with the note "no second person". This SHALL end for good when a second one counts. A change that leaves one alone again SHALL need two yeses, and whoever leaves may give one.
 
 #### Scenario: Alone
-- **GIVEN** one owner is the only real person, and all five teams are invented
+- **GIVEN** one owner is the only real person, all five teams are invented, and `aloneWithoutKey` is off
 - **WHEN** they open a pull request in `company-handbook`, and touch their key on our page
 - **THEN** `approval` ends as neutral with "no second person", and they can merge
 - **AND** an agent with their GitHub sign-in can't, because it has no touch
@@ -236,6 +236,28 @@ Real people are the owners in `company-org/strong-accounts.yaml`, who count for 
 - **WHEN** two real people count, and a change takes one of them out of the files
 - **THEN** `approval` waits until both have said yes
 - **AND** only then the other one is alone again, and not held up
+
+### Requirement: While one person builds alone, their own work needs no key
+While one real person alone counts and `aloneWithoutKey` is on, a pull request in our own repositories (no app, no wiki of a team) SHALL pass without a touch when nobody else wrote in it and our own check is green. `approval` SHALL end as neutral and say why. A release, a version of a tool, a file below `apps/`, what Pave, a robot, an agent or somebody else sent, and a commit that `approval` had not let in SHALL need the same yes as before. A version's page SHALL name the changes without a key.
+
+#### Scenario: They change our lists
+- **GIVEN** one owner is the only real person, and has a passkey that counts
+- **WHEN** they open a pull request in `company-org`, and our own check is green
+- **THEN** `approval` ends as neutral with "No yes is needed while one person builds this. No second person."
+- **AND** after the merge the change counts, and no alarm rings
+
+#### Scenario: Straight to main
+- **WHEN** a commit of theirs comes into `main` of `company-org` without a pull request
+- **THEN** the alarm rings, and neither this commit nor what follows it counts
+- **AND** that ends with a yes with a key, or when `main` is put back to where it was
+
+#### Scenario: An agent with their sign-in
+- **WHEN** an agent works with this person's own sign-in at GitHub, and not through Pave
+- **THEN** it counts as this person, because GitHub can't tell the two apart
+
+#### Scenario: The second person comes
+- **WHEN** a second real person makes a passkey, and it counts
+- **THEN** each open change waits for somebody who did not write it, and nobody had to switch anything
 
 ### Requirement: The permit names the app, the environment and the image
 After the yes to production, the approval service SHALL sign a permit (`company-specs/evidence`) for this app, environment and image. First it SHALL itself read the pull request, the proofs and any no of our scanner, never from Pave. A look inside and a new secret SHALL each need a short one. For a secret the page SHALL show the app, the secret, who typed it and the first 16 letters of the sealed value's digest, for both to compare. That permit goes to Pave with the answer, never into our store.
