@@ -17,7 +17,7 @@ const FAIL = { state: 'firing', activeAt: '2026-12-28T09:58:00.477107104Z', labe
 async function begin(t: any, org: Record<string, string> = {}, app = 'product-api-refunds') {
   const github = await new FakeGitHub().start(t), said: string[] = [], down = new Set<string>()
   let now = new Date('2026-12-28T10:00:00Z')                                              // a Monday, with Yuki on call
-  const it = { alerts: [...arrive] as any[], late: '', never: false, past: [] as { repository: string, commit: string }[], looks: [] as OpenLook[], broken: false, why: '' }
+  const it = { alerts: [...arrive] as any[], late: '', never: false, past: [] as { repository: string, commit: string, moved?: string }[], counts: undefined as string | undefined, looks: [] as OpenLook[], broken: false, mute: false, why: '' }
   for (const name of ['platform-clusters', 'security-guardrails', app, 'company-org', 'security-scanning']) github.repo(name)
   github.push('company-org', 'main', 'x', Object.fromEntries(files(org)))
   github.repo('platform-deployments', { 'apps/refunds/production.yaml': cell('production', { components: '{api: {type: api 3.1.0, openTo: {public: [read]}}}' }), 'apps/payouts/production.yaml': cell('production', { app: 'payouts' }) })
@@ -34,7 +34,7 @@ async function begin(t: any, org: Record<string, string> = {}, app = 'product-ap
   t.after(() => { server.close(); server.closeAllConnections() })
   const at = (name: string): string => `http://127.0.0.1:${(server.address() as any).port}/${name}`
   const make = () => new Outside(':memory:', {
-    github: new GitHub({ address: github.address, organisation: 'pavedroads', jwt: async () => 'test' }), now: () => now, past: async () => { if (it.broken) throw new Error('the counter does not answer'); return it.past }, looks: async () => it.looks.filter(l => Date.parse(l.until) > now.getTime()), log: line => said.push(line),
+    github: new GitHub({ address: github.address, organisation: 'pavedroads', jwt: async () => 'test' }), now: () => now, past: async () => { if (it.broken) throw new Error('the counter does not answer'); return it.past }, believed: async () => { if (it.broken || it.mute) throw new Error('the counter does not answer'); return { ...(it.counts ? { commit: it.counts } : {}) } }, looks: async () => it.looks.filter(l => Date.parse(l.until) > now.getTime()), log: line => said.push(line),
     look: { site: 'https://pavedroads.dev', approve: 'http://approve', mine: at('mine'), store: at('store'), clusters: ['platform', 'nonprod', 'production'], at, timed: [{ repository: 'company-org', file: 'people.yml', hours: 1 }, { repository: 'company-org', file: 'settings.yml', hours: 1 }, { repository: 'security-scanning', file: 'look.yml', hours: 24 }] },
   })
   let outside = make()
@@ -416,6 +416,49 @@ describe('The check from outside', () => {
     const [issue] = s.issues('company-org')
     assert.match(issue.body, /For Security: @amara-mensah or @daniel-cho\./)
     assert.deepEqual(issue.assignees, ['amara-mensah', 'daniel-cho'])
+  })
+  test('A commit that names another owner: the alarm about it calls the owner from before it, and never the new one', async t => {
+    const evil = { 'accounts.yaml': 'an-owner: 11\nevil: 66\n', 'strong-accounts.yaml': 'github: {platform: evil, security: evil}\n' }
+    for (const [change, counts, called] of [[evil, 'the one before it', ['an-owner']], [{ 'accounts.yaml': undefined }, 'the one before it', ['an-owner']], [{ 'strong-accounts.yaml': 'github: [' }, 'the one before it', ['an-owner']], [evil, undefined, ['evil']], [{ 'README.md': 'two\n' }, 'f'.repeat(40), ['an-owner']]] as const) {
+      const s = await begin(t); s.it.counts = counts === 'the one before it' ? s.github.repos.get('company-org')!.branches.main! : counts
+      s.it.past = [{ repository: 'company-org', commit: s.github.push('company-org', 'main', 'an-owner', change) }]
+      await s.minutes(2)
+      const [issue, ...more] = s.issues('company-org')
+      assert.deepEqual([issue?.assignees, more.length], [called, 0], `${Object.keys(change)}, ${counts}`)
+    }
+  })
+  test('One answer about whom to call is missing in the minute in which an alarm for Security opens: it waits for the next look, and calls the right ones', async t => {
+    const evil = { 'accounts.yaml': 'an-owner: 11\nevil: 66\n', 'strong-accounts.yaml': 'github: {platform: evil, security: evil}\n' }
+    for (const dropped of ['contents/accounts.yaml\\?ref=', 'contents/rota.yaml\\?ref=', 'git/trees/', 'the commit that counts, by the counter: ']) {
+      const s = await begin(t), counts = s.it.counts = s.github.repos.get('company-org')!.branches.main!, called = (): unknown[] => s.issues('company-org').map(i => i.assignees)
+      s.it.past = [{ repository: 'company-org', commit: s.github.push('company-org', 'main', 'an-owner', evil) }]; s.it.alerts.push(FAIL)
+      s.github.broken = new RegExp(`company-org/${dropped}${counts}`); s.it.mute = dropped.startsWith('the'); await s.minutes(1)
+      assert.deepEqual([called(), s.issues('product-api-refunds').length], [[], 1], `${dropped}: only the one for Security waits`)
+      assert.ok(s.said.some(line => /^the lists that say whom to call: (GitHub answers 502|the counter does not answer)/.test(line)) && s.said.some(line => /the alarm waits for the next look/.test(line)), 'and the journal says why')
+      s.github.broken = undefined; s.it.mute = false; await s.minutes(2)
+      assert.deepEqual(called(), [['an-owner']], dropped)
+      s.it.past.push({ repository: 'platform-deployments', commit: 'abcdef0123' }); s.github.broken = new RegExp(`company-org/${dropped}${counts}`); s.it.mute = dropped.startsWith('the'); await s.minutes(1)
+      assert.equal(s.issues('platform-deployments').length, 0, 'after a good look it waits once more')
+    }
+  })
+  test('GitHub gives no answer about our lists at all: after two looks each alarm opens, because it counts more than whom it calls', async t => {
+    const s = await begin(t), opened = (): unknown[] => ['company-org', 'platform-clusters'].map(name => s.issues(name).map(i => i.body.split('\n').find((line: string) => /list of who is on call/.test(line))))
+    s.it.counts = s.github.repos.get('company-org')!.branches.main!; s.it.past = [{ repository: 'company-org', commit: 'abcdef0123' }]; s.it.alerts.push(FAIL)
+    s.github.broken = /company-org\/(git|contents)\//; await s.minutes(1)
+    assert.deepEqual(opened(), [[], []])
+    await s.minutes(1); const nobody = 'Nobody stands in the list of who is on call. Whoever reads this first, takes it.'
+    assert.deepEqual(opened(), [[nobody], [nobody]], 'without our lists nobody knows the repository of an app, so its alarm opens beside the clusters')
+  })
+  test('somebody moved main, and work goes on there: it stays one alarm, whatever comes on top of it', async t => {
+    const s = await begin(t), alarms = (): unknown[] => s.issues('company-org').map(i => [i.state, i.said ?? []])
+    for (const commit of ['a', 'b', 'c']) { s.it.past = [{ repository: 'company-org', commit: commit.repeat(40), moved: 'd'.repeat(40) }]; await s.minutes(10) }
+    assert.deepEqual(alarms(), [['open', []]])
+    s.it.past = [{ repository: 'company-org', commit: 'c'.repeat(40) }]; await s.minutes(1)
+    assert.equal(s.issues('company-org').length, 2, 'a commit that came past us is a trouble of its own')
+    s.it.past = []; await s.minutes(10)
+    assert.deepEqual(s.issues('company-org').map(i => i.state), ['closed', 'closed'])
+    s.it.past = [{ repository: 'company-org', commit: 'e'.repeat(40), moved: 'c'.repeat(40) }]; await s.minutes(1)
+    assert.deepEqual(s.issues('company-org').map(i => i.state).sort(), ['closed', 'closed', 'open'], 'moved away from a commit whose own alarm is over: that is a new trouble')
   })
   test('it leaves a sign of life every ten minutes, always in the same closed issue', async t => {
     const s = await begin(t), signs = () => s.issues('security-guardrails').map(i => [i.state, /<!-- looked (\S+) -->/.exec(i.body)?.[1]])

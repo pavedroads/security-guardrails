@@ -113,8 +113,8 @@ export class FakeGitHub {
     this.asked.push(`${q.method} ${q.url}`)
     const held = this.held?.question.test(q.url) ? this.held.until : undefined
     if (held) this.held = undefined
-    const answer = (status: number, json: unknown): void => { const said = typeof json === 'string' ? json : JSON.stringify(json), mark = `"${sha(said)}"`; q.headers['if-none-match'] === mark ? a.writeHead(304).end() : a.writeHead(status, { etag: mark }).end(said) }
-    const send = (status: number, json: unknown): void => { if (held) void held.then(() => answer(status, json)); else answer(status, json) }
+    const answer = (status: number, json: unknown, more: object): void => { const said = typeof json === 'string' ? json : JSON.stringify(json), mark = `"${sha(said)}"`; q.headers['if-none-match'] === mark ? a.writeHead(304).end() : a.writeHead(status, { etag: mark, ...more }).end(said) }
+    const send = (status: number, json: unknown, more = {}): void => { if (held) void held.then(() => answer(status, json, more)); else answer(status, json, more) }
     if (this.down || this.broken?.test(q.url)) return send(502, {})
     if (url.pathname === '/app/installations') return send(200, [{ id: 7, account: { login: 'pavedroads' } }])
     if (url.pathname.endsWith('/access_tokens')) {
@@ -150,8 +150,13 @@ export class FakeGitHub {
       return send(200, { status: common.sha === base[0]!.sha ? (commits.length ? 'ahead' : 'identical') : commits.length ? 'diverged' : 'behind', merge_base_commit: { sha: common.sha }, commits: (pages ? page(commits) : commits.slice(-this.newest)).map(show), total_commits: commits.length })
     }
     if ((m = /^contents\/(.+)$/.exec(rest))) { const file = find(query.get('ref') ?? 'main')?.tree[decodeURIComponent(m[1]!)]; return file === undefined ? send(404, {}) : send(200, file) }
-    if ((m = /^git\/trees\/(.+)$/.exec(rest))) return send(200, { truncated: false, tree: Object.keys(find(m[1]!)!.tree).map(path => ({ path, type: 'blob' })) })
-    if (rest === 'activity') return send(200, repo.activity.filter(x => x.ref === query.get('ref')).slice(0, Number(query.get('per_page') ?? 30)))       // no page numbers, as at GitHub
+    if ((m = /^git\/trees\/(.+)$/.exec(rest))) { const commit = find(m[1]!); return commit ? send(200, { truncated: false, tree: Object.keys(commit.tree).map(path => ({ path, type: 'blob' })) }) : send(404, {}) }
+    if (rest === 'activity') {
+      // No page numbers, as at GitHub: each page names the one before it and the next one.
+      const all = repo.activity.filter(x => x.ref === query.get('ref')), size = Number(query.get('per_page') ?? 30), from = Number(query.get('after')?.slice(1) ?? 0), here = `<${this.address}/repositories/${repo.id}/activity?ref=${encodeURIComponent(query.get('ref')!)}&per_page=${size}`
+      const link = [...(from ? [`${here}&before=c${from}>; rel="prev"`] : []), ...(from + size < all.length ? [`${here}&after=c${from + size}>; rel="next"`] : [])].join(', ')
+      return send(200, all.slice(from, from + size), link ? { link } : {})
+    }
     if (rest === 'actions/runs') { const all = repo.runs.filter(r => r.head_sha === query.get('head_sha')); return send(200, { workflow_runs: page(all) }) }
     if ((m = /^attestations\/(sha256:[0-9a-f]{64})$/.exec(rest))) return repo.proofs[m[1]!] ? send(200, { attestations: repo.proofs[m[1]!]!.map(bundle => ({ bundle })) }) : send(404, {})
     if (rest === 'commits') return send(200, page(line(query.get('sha') ?? 'main').filter((c, i, all) => !query.get('path') || c.tree[query.get('path')!] !== all[i + 1]?.tree[query.get('path')!]).map(show)))

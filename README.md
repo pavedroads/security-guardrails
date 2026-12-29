@@ -52,7 +52,7 @@ An app keeps one name for good, such as `refunds`. Its repository is called `pro
 | `outside.ts` | once a minute: does everything open, which alarms ring, do figures and heartbeat arrive. What is not well is one issue. It closes by itself when it is over, with the time it took. A look into production is one too, named `look`, for whoever is on call |
 | `from-outside.ts` | tells Security and Platform when somebody used the emergency key, or tried one that is none |
 | `nobody-looks.ts` | runs on GitHub, on a timer: an alarm when `outside.ts` itself has stopped |
-| `counter.ts` | where `outside.ts` asks for its token of GitHub. It runs as a user of its own without a password, gets a token for the issues of one repository, and hears what came past us and which looks are open. Nothing else |
+| `counter.ts` | where `outside.ts` asks for its token of GitHub. It runs as a user of its own without a password, gets a token for the issues of one repository, and hears what came past us, which commit of `company-org` counts and which looks are open. Nothing else |
 | `key-service/` | OpenBao on that machine. It signs with three keys and gives none away. New keys are made in a second one beside it, so the page goes on |
 | `up`, `send` | bring it onto its machine |
 | `copies/`, `registry.ts`, `proofs.ts`, `trusted_root.json` | files that another repository of ours owns. `copies/COPIES` says which one, and a test compares them |
@@ -82,7 +82,7 @@ What needed a yes with a key before still needs it:
 - whatever somebody else wrote, or a robot, or one of our own agents that comes through Pave
 - a commit on `main` that came without a pull request, or before `approval` had let it in
 
-It ends by itself on the day a second real person counts. Make that person an owner in `strong-accounts.yaml` first. Otherwise nobody can say yes to what the first one wrote. To end it sooner, write `false` there, and bring the new version onto the machine.
+It ends by itself on the day a second real person counts. Make that person an owner in `strong-accounts.yaml` first. Otherwise nobody can say yes to what the first one wrote. With only two, a change of what guards everybody has nobody for its second reader. Who that is has to be settled [before the second one comes](openspec/changes/guard-production/design.md#open-questions). To end it sooner, write `false` there, and bring the new version onto the machine.
 
 ## See a block work, once
 
@@ -107,4 +107,4 @@ With the practice image, which no app uses. It takes ten minutes, and it is best
 
 With Node 26: `npm ci`, then `npm run check`. Write `people: 1` into `rules/sec-03.yaml` and run it again: it says no, and why. `npm test` runs every test. It also needs GitHub's program [`gh`](https://cli.github.com), 2.72 or newer, without a sign-in. Debian and Ubuntu bring an older one. With `CHROME=/path/to/a/chromium` a real browser also makes a passkey on our page and says yes with it.
 
-A change here needs the yes of one person from Security who did not write it. While one real person builds this alone, [their own work needs none](#who-says-yes).
+A change here needs the yes of one person from Security who did not write it. For `approval/`, `check/`, `.github/` and the package files it needs a second reader too. While one real person builds this alone, [their own work needs none](#who-says-yes).

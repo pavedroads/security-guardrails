@@ -56,11 +56,12 @@ export function versionLooks({ github, keep, address, store, check, organisation
         const open: string[] = [], many = json.commits.length
         let bare = 0
         for (const { sha } of json.commits) { const title = await cameThrough(github, keep, app, ask.app, sha); if (!title) open.push(String(sha)); else if (title.includes(NO_KEY)) bare++ }
-        const count = open.length === many ? (many === 1 ? 'the change in it' : `any of the ${many} changes in it`) : `${open.length} of the ${many} changes in it`, where = `${address}/requests/${ask.app}/${open[0]}`
-        if (!open.length && bare) only('Changes', `${bare < many ? `${bare} of the ${many} changes` : many === 1 ? 'The change' : `All ${many} changes`} since ${since} went in without a key, because one person built this alone. Your yes counts for ${bare === 1 ? 'it' : 'them'} too`)
-        else if (!open.length) fine('Changes', `${many === 1 ? 'one' : many} since ${since}, ${many === 1 ? '' : 'each '}let in here`)
-        else if (world.alone) only('Changes', `Nobody else has read ${count}. You are the only real person here, so your yes counts for that too. The first one: ${where}`)
-        else holds('Changes', `Nobody else has read ${count}. The first one can still be read at ${where}`)
+        // Nobody else has read those without a key either. So each kind is named, and the number has both.
+        const unread = open.length + bare, count = unread === many ? (many === 1 ? 'the change in it' : `any of the ${many} changes in it`) : `${unread} of the ${many} changes in it`, where = `${address}/requests/${ask.app}/${open[0]}`
+        if (bare) only('Changes', `${bare < many ? `${bare} of the ${many} changes` : many === 1 ? 'The change' : `All ${many} changes`} since ${since} went in without a key, because one person built this alone. Your yes counts for ${bare === 1 ? 'it' : 'them'} too`)
+        if (!open.length && !bare) fine('Changes', `${many === 1 ? 'one' : many} since ${since}, ${many === 1 ? '' : 'each '}let in here`)
+        else if (open.length && world.alone) only('Changes', `Nobody else has read ${count}. You are the only real person here, so your yes counts for that too. The first one: ${where}`)
+        else if (open.length) holds('Changes', `Nobody else has read ${count}. The first one can still be read at ${where}`)
       }
     }
 

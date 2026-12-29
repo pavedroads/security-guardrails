@@ -11,6 +11,7 @@ export type Change = {
   writers: string[]            // the accounts behind the commits. For what Pave or an agent wrote: the person who asked for it
   strangers?: boolean          // somebody outside wrote in it, or a sender that can't be found out
   unknown?: boolean            // GitHub does not say yet who sent it, some seconds after a push
+  many?: boolean               // there were more pushes than we look at, so nobody can tell who began it, and that stays so
   agent?: string               // the name of our agent that wrote it, when nobody of us had asked. Two of us read it
   robot?: string               // the name, when every commit comes from Dependabot or upkeep and only version lines changed
   level3?: boolean             // and the team lets such small steps in without a person

@@ -46,6 +46,10 @@ describe('The writer is the person behind the commits', () => {
     assert.equal(said(strange, work(yes('sofia-marques', 'owen-price'))), 'passes: Somebody from outside wrote it, Sofia and Owen read it.')
     assert.equal(said({ ...strange, unknown: true }, work(yes('sofia-marques', 'owen-price'))), 'waits: GitHub does not say yet who sent this. We look again by ourselves.', 'nobody is blamed, nobody is asked, and nothing passes')
     assert.match(mayNot({ ...strange, unknown: true }, atWork(), work(), yes('sofia-marques')[0]!)!, /^Not yet\. GitHub does not say who sent this/)
+    // We look at a thousand pushes to a branch. Two of us can still read a change with more of them. What Pave opened waits for good, so it says what helps.
+    assert.equal(said({ ...strange, many: true }, work(yes('sofia-marques', 'owen-price'))), 'passes: There are too many pushes to tell who wrote it, Sofia and Owen read it.')
+    assert.match(said({ ...strange, unknown: true, many: true }, work(yes('sofia-marques', 'owen-price'))), /^waits: More than a thousand pushes .* The same change on a new branch helps\.$/)
+    assert.match(mayNot({ ...strange, unknown: true, many: true }, atWork(), work(), yes('sofia-marques')[0]!)!, /^No\. More than a thousand pushes .* on a new branch helps\.$/)
   })
 })
 

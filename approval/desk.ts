@@ -61,6 +61,10 @@ export class Desk {
     await each([...all.filter(passed), ...all.filter(one => !passed(one))], async ({ repository, pull }) => {
       try { await this.settle(await this.see(repository, pull)) } catch (error) { log(`${repository}/${pull.number}: ${(error as Error).message}`) }
     })
+    // A yes to a commit that is on main already is kept at once. What follows from it needs GitHub, and GitHub may have been silent in that second. Then it follows here.
+    if (!quick) for (const { repository, commit, moved } of (await this.#o.around.now()).strangers) if (!moved && this.#o.keep.past(`${repository}/${commit}`).length) {
+      try { const seen = await this.afterwards(repository, commit); if (seen) await this.settle(seen) } catch (error) { log(`${repository}/${commit}: ${(error as Error).message}`) }
+    }
   }
 
   /** Our repositories, by the names in our own list. GitHub is asked once a minute. `had`: what it said last is new enough. */
@@ -212,7 +216,7 @@ export class Desk {
     if (seen.state === 'waits' && verdict.state === 'passes') Object.assign(seen, { state: 'passes', title: verdict.title })          // only our signature was missing. Now it is tried once more
     if (request.afterwards) {
       this.open.delete(kept(request.id))
-      if (seen.state === 'passes') { keep.setFact(`agreed ${kept(request.repository)} ${request.head}`, seen.title); this.#o.around.forget() }
+      if (seen.state === 'passes') { keep.setFact(`agreed ${kept(request.repository)} ${request.head}`, seen.title); this.#o.around.again() }
       return
     }
     if (request.ask) {

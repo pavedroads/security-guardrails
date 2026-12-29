@@ -203,7 +203,7 @@ describe('The first yes of an owner', () => {
     assert.deepEqual(past(), [], 'the minute is not over')
     later.mock.mockImplementation(() => now() + 61_000)
     await look()
-    assert.deepEqual([past(), s.approval.keep.fact('believed company-org')], [[{ repository: 'company-org', commit: before }], merged])
+    assert.deepEqual([past(), s.approval.keep.fact('believed company-org')], [[{ repository: 'company-org', commit: before, moved: merged }], merged])
     s.github.older.clear(); await look()
     assert.deepEqual(past(), [])
     s.github.older.set('company-org', before); await look()
@@ -231,7 +231,104 @@ describe('The first yes of an owner', () => {
     assert.deepEqual(past(), [])
     const now = Date.now.bind(Date); t.mock.method(Date, 'now', () => now() + 61_000)
     await look()
-    assert.deepEqual([past(), s.approval.keep.fact(`believed ${repository}`), (await s.approval.around.now()).company.accounts.has('evil')], [[{ repository, commit: another }], had, false])
+    assert.deepEqual([past(), s.approval.keep.fact(`believed ${repository}`), (await s.approval.around.now()).company.accounts.has('evil')], [[{ repository, commit: another, moved: had }], had, false])
+  })
+  for (const repository of ['company-org', 'security-guardrails', 'platform-deployments']) test(`somebody moves main of ${repository} by force: nobody is asked for a yes, because the newest commit does not show the rest, and it is over when main is back`, async t => {
+    const s = await begun(t, where('company-org')); await withKeys(s, 'an-owner')
+    s.approval.keep.setFact('first key', 'today'); await s.approval.round(); t.mock.method(console, 'error', () => {})
+    const past = (): unknown => JSON.parse(s.approval.keep.fact('came past us')!), look = async (): Promise<void> => { s.approval.around.again(); await s.approval.round() }, repo = s.github.repos.get(repository)!, first = repo.branches.main!
+    const good = s.github.push(repository, 'main', 'an-owner', { 'one.md': 'one\n' }); s.approval.keep.setFact(`agreed ${repository} ${good}`, 'read'); await look()
+    assert.deepEqual([past(), s.approval.keep.fact(`believed ${repository}`)], [[], good])
+    repo.branches.main = first; s.github.push(repository, 'main', 'an-owner', { 'accounts.yaml': 'an-owner: 11\nevil: 66\n' })
+    const other = s.github.push(repository, 'main', 'an-owner', { 'two.md': 'two\n' }), me = await s.visitor('an-owner'); await look()
+    assert.deepEqual([past(), s.approval.keep.fact(`believed ${repository}`)], [[{ repository, commit: other, moved: good }], good])
+    const home = (await me.ask('GET', '/')).text, page = await me.page(`${repository}/${other}`)
+    assert.match(plainly(home), new RegExp(`Somebody moved main of ${repository} away from ${good.slice(0, 12)}, the last commit that came through here\\. .* No yes helps here\\. It is over when main is back there\\. What to do now`))
+    assert.doesNotMatch(home, new RegExp(`/requests/${repository}/${other}`), 'no page to say yes on')
+    assert.deepEqual([page.status, /id="yes"/.test(page.text)], [404, false])
+    assert.match(plainly(page.text), new RegExp(`Somebody moved main main of ${repository} no longer follows ${good}`))
+    const { status, text } = await me.ask('POST', `/requests/${repository}/${other}/ask`, { digest: 'a'.repeat(64) })
+    assert.equal(status, 404); assert.match(text, /no yes helps here/)
+    repo.branches.main = good; await look()
+    assert.deepEqual([past(), (await s.approval.around.now()).company.accounts.has('evil')], [[], false])
+  })
+  for (const [silent, quiet] of [['all of GitHub', undefined], ['only its answer about the commit', /\/commits\/[0-9a-f]{40}$/], ['only who sent it', /\/activity/], ['only what lies between two commits', /\/compare\//]] as const) test(`GitHub falls silent in the second of a yes to a commit on main (${silent}): the yes is kept, and the next round does the rest`, async t => {
+    const s = await begun(t, where('company-org')); await withKeys(s, 'an-owner')
+    s.approval.keep.setFact('first key', 'today'); await s.approval.round(); t.mock.method(console, 'error', () => {})
+    const { keep } = s.approval, past = (): unknown => JSON.parse(keep.fact('came past us')!), look = async (quick = false): Promise<void> => { s.approval.around.again(); await s.approval.round(quick) }, counts = async (): Promise<boolean> => (await s.approval.around.now()).company.accounts.has('new-one')
+    const commit = s.github.push('company-org', 'main', 'an-owner', { 'accounts.yaml': 'an-owner: 11\nnew-one: 77\n' }), id = `company-org/${commit}`, me = await s.visitor('an-owner'), answered = keep.answered.bind(keep)
+    s.github.asked.length = 0; await look(); await look()
+    assert.deepEqual([past(), s.github.asked.some(q => q.includes(`/commits/${commit}?`) || q.endsWith(`/commits/${commit}`))], [[{ repository: 'company-org', commit }], false], 'without a yes no round lets it in, or even asks about it')
+    keep.answered = (...all) => { answered(...all); if (quiet) s.github.broken = quiet; else s.github.down = true }
+    assert.equal(await me.yes(id, s.key('an-owner')), 'Your yes is kept.')
+    assert.deepEqual([keep.fact(`agreed ${id.replace('/', ' ')}`), (await me.ask('GET', '/keys')).status], [undefined, 200])
+    s.github.down = false; s.github.broken = undefined
+    await look(true); assert.equal(await counts(), false, 'a quick round looks only where somebody may wait')
+    await look(); await look(true)
+    assert.deepEqual([past(), await counts()], [[], true])
+  })
+  for (const [silent, other] of [['company-org', 'platform-deployments'], ['platform-deployments', 'company-org']] as const) test(`two of them have their yes, and GitHub does not show the one in ${silent}: the round does the rest of the other one, and ends`, async t => {
+    const s = await begun(t, where('company-org')); await withKeys(s, 'an-owner')
+    s.approval.keep.setFact('first key', 'today'); await s.approval.round(); t.mock.method(console, 'error', () => {})
+    const { keep } = s.approval, past = (): unknown => JSON.parse(keep.fact('came past us')!), look = async (): Promise<void> => { s.approval.around.again(); await s.approval.round() }, me = await s.visitor('an-owner'), answered = keep.answered.bind(keep)
+    const commits = Object.fromEntries([silent, other].map(name => [name, s.github.push(name, 'main', 'an-owner', { 'a.md': 'a\n' })])); await look()
+    keep.answered = (...all) => { answered(...all); s.github.down = true }
+    for (const name of [silent, other]) { assert.equal(await me.yes(`${name}/${commits[name]}`, s.key('an-owner')), 'Your yes is kept.'); s.github.down = false }
+    s.github.broken = new RegExp(`/${silent}/commits/${commits[silent]}$`)
+    await look(); await look()
+    assert.deepEqual(past(), [{ repository: silent, commit: commits[silent] }])
+    s.github.broken = undefined; await look(); await look()
+    assert.deepEqual(past(), [])
+  })
+  test('a commit got its yes long ago, and somebody moves main back to it: that yes is over, and no round takes it up again', async t => {
+    const s = await begun(t, where('company-org')); await withKeys(s, 'an-owner')
+    s.approval.keep.setFact('first key', 'today'); await s.approval.round()
+    const now = Date.now.bind(Date), past = (): unknown => JSON.parse(s.approval.keep.fact('came past us')!), look = async (): Promise<void> => { s.approval.around.again(); await s.approval.round() }, repo = s.github.repos.get('company-org')!
+    const old = s.github.push('company-org', 'main', 'an-owner', { 'accounts.yaml': 'an-owner: 11\nbad-one: 66\n' }); await look()
+    await (await s.visitor('an-owner')).yes(`company-org/${old}`, s.key('an-owner')); await look()
+    const newer = s.github.push('company-org', 'main', 'an-owner', { 'accounts.yaml': 'an-owner: 11\n' }); s.approval.keep.setFact(`agreed company-org ${newer}`, 'read'); await look()
+    assert.deepEqual([past(), s.approval.keep.fact('believed company-org')], [[], newer])
+    repo.branches.main = old; await look(); const later = t.mock.method(Date, 'now', () => now() + 61_000)
+    await look(); s.github.asked.length = 0; await look(); await look(); later.mock.restore()
+    assert.deepEqual([past(), (await s.approval.around.now()).company.accounts.has('bad-one'), s.github.asked.some(q => q.includes(`/commits/${old}`))], [[{ repository: 'company-org', commit: old, moved: newer }], false, false])
+  })
+  test('somebody moves main of platform-deployments back to a commit that got its yes long ago, and GitHub falls silent about it: it stays named until GitHub answers', async t => {
+    const s = await begun(t, where('company-org')); await withKeys(s, 'an-owner')
+    s.approval.keep.setFact('first key', 'today'); await s.approval.round(); t.mock.method(console, 'error', () => {})
+    const name = 'platform-deployments', { keep, around } = s.approval, past = (): unknown => JSON.parse(keep.fact('came past us')!), look = async (): Promise<void> => { around.again(); await s.approval.round() }, { branches } = s.github.repos.get(name)!
+    const one = s.github.push(name, 'main', 'an-owner', { 'one.md': 'one\n' }); await look()
+    await (await s.visitor('an-owner')).yes(`${name}/${one}`, s.key('an-owner')); await look()
+    const two = s.github.push(name, 'main', 'an-owner', { 'two.md': 'two\n' }); keep.setFact(`agreed ${name} ${two}`, 'read'); await look()
+    assert.deepEqual([past(), keep.fact(`believed ${name}`)], [[], two])
+    const now = Date.now.bind(Date); branches.main = one; await look(); t.mock.method(Date, 'now', () => now() + 61_000); await look()
+    const moved = [{ repository: name, commit: one, moved: two }]; assert.deepEqual(past(), moved)
+    s.github.broken = /platform-deployments\/(commits|compare)/; await look(); await look()
+    assert.deepEqual(past(), moved)
+    s.github.broken = undefined; branches.main = two; await look()
+    assert.deepEqual(past(), [])
+  })
+  test('they said no to a commit on main, or somebody took their yes back: no round lets it in', async t => {
+    const s = await begun(t, where('company-org')); await withKeys(s, 'an-owner')
+    s.approval.keep.setFact('first key', 'today'); await s.approval.round()
+    const past = (): unknown => JSON.parse(s.approval.keep.fact('came past us')!), look = async (): Promise<void> => { s.approval.around.again(); await s.approval.round() }, commit = s.github.push('company-org', 'main', 'an-owner', { 'accounts.yaml': 'an-owner: 11\nevil: 66\n' }), me = await s.visitor('an-owner')
+    await look(); await me.no(`company-org/${commit}`, 'Nobody knows it'); await look(); await look()
+    assert.deepEqual(past(), [{ repository: 'company-org', commit }])
+    const answered = s.approval.keep.answered.bind(s.approval.keep); t.mock.method(console, 'error', () => {})
+    s.approval.keep.answered = (...all) => { answered(...all); s.github.down = true }
+    assert.equal(await me.yes(`company-org/${commit}`, s.key('an-owner')), 'Your yes is kept.'); s.github.down = false
+    assert.equal(s.approval.keep.takeBack('an-owner', 'that was not me'), 1)
+    await look(); await look()
+    assert.deepEqual(past(), [{ repository: 'company-org', commit }])
+  })
+  for (const repository of ['company-org', 'security-guardrails', 'platform-deployments']) test(`a commit without any file comes straight to main of ${repository}: it waits for a yes like any other, and then it is over`, async t => {
+    const s = await begun(t, where('company-org')); await withKeys(s, 'an-owner')
+    s.approval.keep.setFact('first key', 'today'); await s.approval.round()
+    const past = (): unknown => JSON.parse(s.approval.keep.fact('came past us')!), look = async (): Promise<void> => { s.approval.around.again(); await s.approval.round() }, commit = s.github.push(repository, 'main', 'an-owner', {}), me = await s.visitor('an-owner')
+    await look(); assert.deepEqual(past(), [{ repository, commit }])
+    const { text } = await me.page(`${repository}/${commit}`)
+    assert.match(plainly(text), /an-owner wrote it\. an-owner can say yes\..*No file changes in it/)
+    assert.equal(await me.yes(`${repository}/${commit}`, s.key('an-owner')), 'Yes. It goes on now, and you can close this page.')
+    await look(); assert.deepEqual([past(), s.approval.keep.fact(`believed ${repository}`)], [[], commit])
   })
   test('main has had more than a hundred pushes: the page of the one that came past us opens at once, and says who sent it', async t => {
     const s = await begun(t, where('company-org')); await withKeys(s, 'an-owner')
@@ -242,6 +339,19 @@ describe('The first yes of an owner', () => {
     const me = await s.visitor('an-owner'), before = s.github.asked.length
     assert.match(plainly((await me.page(`platform-deployments/${pushed}`)).text), /an-owner wrote it/)
     assert.ok(s.github.asked.length - before < 12, `${s.github.asked.length - before} questions for one page`)
+  })
+  test('more than a hundred pushes to main come after the one that came past us: its page still says who sent it, and of two commits in one push it says that nobody can tell any more', async t => {
+    const s = await begun(t, where('company-org')); await withKeys(s, 'an-owner')
+    s.approval.keep.setFact('first key', 'today'); await s.approval.round()
+    const name = 'platform-deployments', { activity } = s.github.repos.get(name)!, me = await s.visitor('an-owner'), send = (text: string, actor = 'an-owner'): string => s.github.push(name, 'main', actor, { 'README.md': `${text}\n` })
+    const one = send('one'), first = send('first of two'), second = send('second of two'), page = async (commit: string): Promise<string> => { s.approval.around.again(); await s.approval.round(); return plainly((await me.page(`${name}/${commit}`)).text) }
+    activity.splice(0, 2, { ...activity[0], before: activity[1].before })                  // both of them in one push
+    assert.match(await page(first), /an-owner wrote it/)
+    for (let i = 0; i < 101; i++) send(`${i}`, 'pavedroads-platform[bot]')
+    assert.match(await page(one), /an-owner wrote it/); assert.match(await page(second), /an-owner wrote it/)
+    assert.match(await page(first), /There are too many pushes to tell who wrote it/)
+    activity.splice(0, 1, { ...activity[0], activity_type: 'force_push' })
+    assert.match(await page(one), /There are too many pushes to tell who wrote it/, 'somebody took main back: it may have come twice')
   })
   test('somebody took main back, and another one sends the same commit again: it stays the change of whoever sent it first, each time that somebody looks', async t => {
     const s = await begun(t, where('company-org')); await withKeys(s, 'an-owner')
@@ -463,8 +573,28 @@ describe('The writer is the person behind the commits', () => {
     const says = async (seconds: number): Promise<string> => { pull.updated_at = new Date(Date.now() - seconds * 1000).toISOString(); await s.approval.round(); await s.approval.round(); return s.github.check('product-api-refunds', head).output.title }
     assert.equal(await says(5), 'GitHub does not say yet who sent this. We look again by ourselves.')
     assert.match(await says(180), /^Somebody from outside wrote it/)
-    repo.activity.push(...activity)
+    // It names the last push, and not yet the beginning. That is no branch with too many of them, also when a hundred older ones follow.
+    for (const length of [1, 150]) {
+      repo.activity.push(...Array.from({ length }, () => ({ ...activity[0], activity_type: 'push' })))
+      assert.equal(await says(5), 'GitHub does not say yet who sent this. We look again by ourselves.')
+    }
+    repo.activity.push({ ...activity[0], activity_type: 'branch_deletion' }, ...Array.from({ length: 100 }, () => ({ ...activity[0], activity_type: 'push' })))
+    assert.equal(await says(5), 'GitHub does not say yet who sent this. We look again by ourselves.')
+    repo.activity.length = 0; repo.activity.push(...activity)
     assert.match(await says(5), /^(?!Somebody from outside).* wrote it/)
+  })
+  test('a branch with hundreds of pushes: GitHub gives a hundred at a time, and whoever began it counts too. After a thousand the page says why nobody can tell who wrote it, and what Pave sent there needs a new branch', async t => {
+    const s = await begin(t, played()), title = (repository: string, head: string): string => s.github.check(repository, head).output.title
+    const many = (pushes: number, repository: string, branch: string, actor: string, more: object, began = actor): { head: string, id: string } => { s.github.push(repository, branch, began, { 'long.md': 'one\n' }); const { activity } = s.github.repos.get(repository)!, [first] = activity, head = s.github.push(repository, branch, actor, { 'long.md': 'two\n' }); activity.splice(1, 0, ...Array.from({ length: pushes - 2 }, () => ({ ...first, activity_type: 'push', actor: activity[0].actor }))); s.github.green(repository, head, repository === 'platform-deployments' ? 'repository' : 'app'); return { head, id: `${repository}/${s.github.pull(repository, branch, actor, { updated_at: new Date().toISOString(), ...more })}` } }
+    const own = many(1001, 'product-api-refunds', 'long', 'an-owner', {}), pave = many(1001, 'platform-deployments', 'pave/R-1077', PAVE, { body: 'Asked by: leila-haddad\n\nRun record: R-1077' })
+    const whole = many(999, 'product-api-refunds', 'whole', 'an-owner', {}), stranger = many(999, 'product-api-refunds', 'begun-outside', 'an-owner', {}, 'a-stranger')
+    await withKeys(s, 'an-owner'); await s.approval.round()
+    assert.match(title('product-api-refunds', whole.head), /^Leila wrote it\. /, 'in this app the owner goes by the name that they play')
+    assert.match(title('product-api-refunds', stranger.head), /^an-owner and somebody from outside wrote it\. /, 'whoever began it stands on the last page')
+    assert.match(title('product-api-refunds', own.head), /^There are too many pushes to tell who wrote it\. .* can (read it|say yes)/)
+    const why = 'More than a thousand pushes went to this branch, and we look no further back for who began it. The same change on a new branch helps.'
+    assert.equal(title('platform-deployments', pave.head), why)
+    await assert.rejects((await s.visitor('an-owner')).yes(pave.id, s.key('an-owner')), new RegExp(why))
   })
   test('GitHub does not say for a long time who sent what Pave opened: it waits, nobody can say yes, and then it goes on', async t => {
     const s = await begin(t, played(), { production: () => ({ look: async () => [], own: async () => [], back: async () => undefined, permit: async () => 'a permit' }) as any })
@@ -998,10 +1128,74 @@ describe('A new passkey', () => {
     assert.doesNotMatch(await page(`/requests/product-api-refunds/${number}`), /id="yes"/)
     const { id } = await make(s, 'an-owner')
     assert.match(await page(`/requests/product-api-refunds/${number}`), /You are asked, and your passkey waits until somebody has confirmed it/)
-    assert.match(await page('/keys'), /Nobody else has a passkey that counts, so nobody can confirm yours on this page\. .*the two commands/)
+    assert.match(await page('/keys'), /Nobody who may confirm yours has a passkey that counts, so nobody can do it on this page\. .*the two commands/)
     s.approval.passkeys.confirm(id, { account: 'the console', what: s.approval.passkeys.confirmText(id) })
     assert.match(await page(`/requests/product-api-refunds/${number}`), /id="yes"/)
     assert.doesNotMatch(await page('/keys'), /class="state waits"/)
+  })
+  test('the second real person reads that the first one can confirm their passkey, and hears nothing of the console or of somebody invented', async t => {
+    const s = await begin(t, played({ 'strong-accounts.yaml': 'github: {platform: an-owner, security: another-owner}\n' })), reads = async (name: string): Promise<string> => (await (await s.visitor(name)).ask('GET', '/keys')).text
+    const first = await make(s, 'an-owner'), second = await make(s, 'another-owner')
+    for (const name of ['an-owner', 'another-owner']) assert.match(await reads(name), /Nobody who may confirm yours has a passkey that counts, so nobody can do it on this page/, name)
+    s.approval.passkeys.confirm(first.id, { account: 'the console', what: s.approval.passkeys.confirmText(first.id) }); s.approval.around.again()
+    assert.match(await reads('another-owner'), /Yours counts for nothing until somebody from Security has confirmed it\. Call them: an-owner\./)
+    await s.approval.round(); s.approval.passkeys.suspend('sofia-marques')
+    assert.match(await reads('sofia-marques'), /Call them: Amara or Daniel\./, 'whoever is played calls somebody played')
+    const amara = await reads('amara-mensah')
+    assert.deepEqual([/Passkeys of others that wait for Security/.test(amara), amara.includes(second.id), (await reads('an-owner')).includes(second.id)], [true, false, true], 'nobody played confirms the passkey of a real person, so they see no button for it')
+    const id = `/keys/${second.id}`, said = await first.v.ask('POST', `${id}/confirm`, first.key.answer(JSON.parse((await first.v.ask('POST', `${id}/ask`, {})).text)))
+    assert.deepEqual([said.status, (await s.approval.around.now()).real], [200, ['an-owner', 'another-owner']], 'and that is so')
+  })
+  test('the only passkey that counts belongs to somebody who may not confirm another one, or was taken back a moment ago: then the page leads to the console', async t => {
+    const CONSOLE = /Nobody who may confirm yours has a passkey that counts, so nobody can do it on this page/, reads = async (s: Awaited<ReturnType<typeof begin>>, name: string): Promise<string> => (await (await s.visitor(name)).ask('GET', '/keys')).text
+    const s = await begin(t, workFiles()); await withKeys(s, 'leila-haddad'); await make(s, 'amara-mensah'); s.approval.around.again()
+    assert.deepEqual((await s.approval.around.now()).real, ['leila-haddad']); assert.match(await reads(s, 'amara-mensah'), CONSOLE)
+    const one = await begin(t, played()); await withKeys(one, 'an-owner'); one.approval.around.again()
+    assert.deepEqual((await one.approval.around.now()).real, ['an-owner']); one.approval.passkeys.suspend('an-owner')
+    assert.match(await reads(one, 'an-owner'), CONSOLE)
+  })
+  test('somebody who may confirm it has more than one account, or uses the second one now: the page names them, and they can', async t => {
+    const reads = async (s: Awaited<ReturnType<typeof begin>>, name: string): Promise<string> => (await (await s.visitor(name)).ask('GET', '/keys')).text
+    const left = played({ 'accounts.yaml': 'another-owner: 12\nowners-second: {number: 13, person: an-owner}\n', 'strong-accounts.yaml': 'github: {platform: owners-second, security: another-owner}\n' })
+    for (const [org, has, waits, called] of [[left, 'owners-second', 'another-owner', /Call them: an-owner\./], [workFiles({ 'teams/security.yaml': teamText('security', () => 'leilas-second: security', false) }), 'leilas-second', 'owen-price', /Call them: Leila\./]] as const) {
+      const s = await begin(t, org); await withKeys(s, has); const { id } = await make(s, waits); s.approval.around.again()
+      assert.match(await reads(s, waits), called, waits)
+      assert.equal((await (await s.visitor(has)).ask('POST', `/keys/${id}/ask`, {})).status, 200, 'and that is so')
+    }
+  })
+  test('a passkey is confirmed while GitHub is silent: every page still opens, also the one for a bad hour', async t => {
+    const s = await begin(t, played()), first = await make(s, 'an-owner')
+    s.approval.passkeys.confirm(first.id, { account: 'the console', what: s.approval.passkeys.confirmText(first.id) }); await s.approval.round()
+    const second = await make(s, 'owners-second'), open = async (): Promise<number[]> => Promise.all(['/', '/keys', '/hurry', '/hurry/block', '/not-me/key'].map(async path => (await first.v.ask('GET', path)).status)), now = Date.now.bind(Date)
+    s.github.down = true; const later = t.mock.method(Date, 'now', () => now() + 60_000); t.mock.method(console, 'error', () => {})
+    assert.deepEqual(await open(), [200, 200, 200, 200, 200])
+    const id = `/keys/${second.id}`, said = await first.v.ask('POST', `${id}/confirm`, first.key.answer(JSON.parse((await first.v.ask('POST', `${id}/ask`, {})).text)))
+    assert.equal(said.status, 200)
+    assert.deepEqual(await open(), [200, 200, 200, 200, 200])
+    later.mock.restore()
+  })
+  test('the passkey of the second real person counts while GitHub is silent: from that moment on nobody is alone any more', async t => {
+    const s = await begin(t, played()), first = await make(s, 'an-owner'), { around, keep, passkeys } = s.approval
+    passkeys.confirm(first.id, { account: 'the console', what: passkeys.confirmText(first.id) }); await s.approval.round()
+    keep.setFact(`agreed company-org ${s.github.push('company-org', 'main', 'an-owner', { 'strong-accounts.yaml': 'github: {platform: an-owner, security: another-owner}\n' })}`, 'read'); around.again(); await s.approval.round()
+    const second = await make(s, 'another-owner'), alone = async (): Promise<unknown[]> => { const { alone, real } = await around.now(); return [alone, real, Boolean(keep.fact('second person'))] }, now = Date.now.bind(Date), id = `/keys/${second.id}`
+    assert.deepEqual(await alone(), [true, ['an-owner'], false])
+    s.github.down = true; const later = t.mock.method(Date, 'now', () => now() + 60_000); t.mock.method(console, 'error', () => {})
+    assert.equal((await first.v.ask('POST', `${id}/confirm`, first.key.answer(JSON.parse((await first.v.ask('POST', `${id}/ask`, {})).text)))).status, 200)
+    assert.deepEqual(await alone(), [false, ['an-owner', 'another-owner'], true])
+    passkeys.suspend('another-owner'); assert.deepEqual(await alone(), [false, ['an-owner'], true], 'and nobody is again')
+    later.mock.mockImplementation(() => now() + 3_700_000); await assert.rejects(around.now(), 'after an hour of silence it says nothing at all')
+    later.mock.restore()
+  })
+  test('GitHub falls silent right after a yes to a commit on main has counted: every page still opens', async t => {
+    const s = await begin(t, played()); await withKeys(s, 'an-owner'); await s.approval.round(); s.approval.keep.setFact('first key', 'today'); await s.approval.round()
+    const commit = s.github.push('company-org', 'main', 'an-owner', { 'accounts.yaml': 'an-owner: 11\nowners-second: {number: 13, person: an-owner}\n' }), me = await s.visitor('an-owner'), { keep } = s.approval, set = keep.setFact.bind(keep), now = Date.now.bind(Date)
+    s.approval.around.again(); await s.approval.round(); t.mock.method(console, 'error', () => {})
+    keep.setFact = (name, value) => { set(name, value); if (name.startsWith('agreed company-org')) s.github.down = true }
+    assert.equal(await me.yes(`company-org/${commit}`, s.key('an-owner')), 'Yes. It goes on now, and you can close this page.')
+    const later = t.mock.method(Date, 'now', () => now() + 60_000)
+    for (const path of ['/', '/keys', '/hurry', '/hurry/block']) assert.equal((await me.ask('GET', path)).status, 200, path)
+    later.mock.restore()
   })
   test('a played one whose passkey waits reads whom to call', async t => {
     const s = await begin(t, played()), v = await s.visitor('sofia-marques')

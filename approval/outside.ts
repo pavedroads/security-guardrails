@@ -45,7 +45,7 @@ const saysItIsWell = (status: number, text: string): boolean | string => {
   try { const { ok, why } = JSON.parse(text); return (status === 200 && ok === true) || (typeof why === 'string' && why) } catch { return false }
 }
 
-type Options = { github: GitHub, look: Look, past?: () => Promise<{ repository: string, commit: string }[]>, looks?: () => Promise<OpenLook[]>, now?: () => Date, dry?: boolean, log?: (line: string) => void }
+type Options = { github: GitHub, look: Look, past?: () => Promise<{ repository: string, commit: string, moved?: string }[]>, believed?: () => Promise<{ commit?: string }>, looks?: () => Promise<OpenLook[]>, now?: () => Date, dry?: boolean, log?: (line: string) => void }
 export class Outside {
   readonly db: DatabaseSync
   readonly #o: Options & { now: () => Date, log: (line: string) => void }
@@ -102,17 +102,30 @@ export class Outside {
   /** What this look could not see: clusters whose figures are missing, and apps whose file can't be read. */
   #blind = new Set<string>()
 
+  /** Our lists as they stand in the last commit that counts. What came past us may name other people there, and those must not be the ones who hear of it. Before anything has counted, main has to do.
+   *  Whom an alarm calls is settled once, when it opens. So when nobody can read these lists now, a new alarm for Security waits for the next look. After that main has to do as well, because an alarm counts more than whom it calls. */
   async company(): Promise<Company | undefined> {
-    const { github } = this.#o, files = new Map<string, string>()
     try {
-      const { json } = await github.get('company-org', 'git/trees/main?recursive=1'), teams: string[] = json.tree.map((f: any) => String(f.path)).filter((p: string) => /^teams\/[a-z0-9-]+\.yaml$/.test(p))
-      for (const path of ['accounts.yaml', 'strong-accounts.yaml', 'repositories.yaml', 'rota.yaml', ...teams]) { const text = await github.file('company-org', path, 'main'); if (text !== undefined) files.set(path, text) }
-      try { return readCompany(files, this.#o.now()) } catch {
-        // One team's file with a mistake in it takes nobody else's name away. Then we don't know who of them is away.
-        for (const path of teams) if (path !== 'teams/security.yaml' && path !== 'teams/platform.yaml') files.delete(path)
-        return readCompany(files, this.#o.now())
-      }
-    } catch { return undefined }
+      const company = await this.#lists((await this.#o.believed?.())?.commit ?? 'main')
+      this.#since('whom to call', false); this.#waits = false
+      return company
+    } catch (error) {
+      this.#waits = !this.#since('whom to call', true)
+      this.#o.log(`the lists that say whom to call: ${(error as Error).message}`)
+      return this.#lists('main').catch(() => undefined)
+    }
+  }
+  /** Nobody can say yet whom to call. */
+  #waits = false
+  async #lists(commit: string): Promise<Company> {
+    const { github } = this.#o, files = new Map<string, string>()
+    const { json } = await github.get('company-org', `git/trees/${commit}?recursive=1`), teams: string[] = json.tree.map((f: any) => String(f.path)).filter((p: string) => /^teams\/[a-z0-9-]+\.yaml$/.test(p))
+    for (const path of ['accounts.yaml', 'strong-accounts.yaml', 'repositories.yaml', 'rota.yaml', ...teams]) { const text = await github.file('company-org', path, commit); if (text !== undefined) files.set(path, text) }
+    try { return readCompany(files, this.#o.now()) } catch {
+      // One team's file with a mistake in it takes nobody else's name away. Then we don't know who of them is away.
+      for (const path of teams) if (path !== 'teams/security.yaml' && path !== 'teams/platform.yaml') files.delete(path)
+      return readCompany(files, this.#o.now())
+    }
   }
 
   /** Does it answer? Undefined: yes. */
@@ -234,7 +247,8 @@ export class Outside {
 
   /** What the approval page has seen in `company-org`, `security-guardrails` and `platform-deployments` that did not come through it. */
   async #past(): Promise<Trouble[]> {
-    return (await this.#o.past?.() ?? []).map(({ repository, commit }) => ({ key: `commit-came-past-us ${repository} ${commit}`, word: 'commit-came-past-us', says: '', since: this.#o.now().toISOString(), repository, tier: 'critical' as const, security: true as const }))
+    // A main that somebody has moved is one trouble until it is back, whatever comes on top of it.
+    return (await this.#o.past?.() ?? []).map(({ repository, commit, moved }) => ({ key: `commit-came-past-us ${repository} ${moved ? `away from ${moved}` : commit}`, word: 'commit-came-past-us', says: '', since: this.#o.now().toISOString(), repository, tier: 'critical' as const, security: true as const }))
   }
 
   /** Whoever may look into an app in production now. This machine signed the permit, so Pave can hide none. */
@@ -271,6 +285,7 @@ export class Outside {
       this.db.prepare('UPDATE troubles SET words = ?, since = ?, last = ?, ended = NULL, back = back + 1 WHERE key = ?').run(words.join(' '), trouble.since, at, trouble.key)
       return log(`back: ${trouble.key}: ${had.repository}/${had.number}`)
     }
+    if (this.#waits && (trouble.security || !company)) return log(`${trouble.key}: the alarm waits for the next look, because nobody can say yet whom to call`)
     const { title, body, assignees } = this.text(trouble, company, await this.#released(trouble.app))
     const number = await this.#find(trouble) ?? (await github.issue(trouble.repository, { title, body, labels: [labelOf(trouble)], assignees }, RIGHTS)).number
     this.db.prepare('INSERT OR REPLACE INTO troubles VALUES (?, ?, ?, ?, ?, ?, ?, NULL, 0)').run(trouble.key, trouble.repository, number, words.join(' '), trouble.cluster ?? null, trouble.since, at)
@@ -351,7 +366,7 @@ if (import.meta.main) {
   let read: ReturnType<typeof ask> | undefined
   const github = new GitHub({ organisation: settings.organisation, give: (repository, rights) => rights.issues ? ask(settings.counter, `token ${repository}`) : read ??= ask(settings.counter, 'token company-org') })
   const outside = new Outside(`${process.env.STATE_DIRECTORY}/outside.db`, {
-    github, dry, past: () => ask(settings.counter, 'past'), looks: () => ask(settings.counter, 'looks'),
+    github, dry, past: () => ask(settings.counter, 'past'), believed: () => ask(settings.counter, 'believed'), looks: () => ask(settings.counter, 'looks'),
     look: { site: settings.site, approve: settings.address, mine: `http://127.0.0.1:${settings.listen.split(':')[1]}`, store: settings.store, clusters: ['platform', 'nonprod', 'production'], timed: TIMED, at: name => `http://${name}.${domain}` },
   })
   const all = await outside.run()
