@@ -107,10 +107,10 @@ ${others.length ? `<h2>Open, and not yours to answer</h2>\n<ul class="list">${ot
 }
 
 export type KeyRow = { id: string, account: string, made: string, confirmed: boolean, standIn: boolean }
-/** `alone`: there is no second real person yet, so nobody can confirm the passkey of a real one here. `security`: who can. */
+/** `alone`: nobody whose passkey counts can confirm the one of a real person here. `security`: who can. */
 export function keysPage(me: string, own: KeyRow[], waiting: KeyRow[], mayAdd: boolean, { alone, security }: { alone: boolean, security: string }): string {
   const counts = own.filter(k => k.confirmed).length
-  const next = !own.length || counts ? '' : alone && mayAdd ? '<p class="state waits">Nobody else has a passkey that counts, so nobody can confirm yours on this page. It is done at the console of the approval machine, once: <a href="https://github.com/pavedroads/security-guardrails#who-says-yes">the two commands</a>.</p>' : `<p class="state waits">Yours counts for nothing until somebody from Security has confirmed it. Call them: ${safe(security)}.</p>`
+  const next = !own.length || counts ? '' : alone && mayAdd ? '<p class="state waits">Nobody who may confirm yours has a passkey that counts, so nobody can do it on this page. It is done at the console of the approval machine, once: <a href="https://github.com/pavedroads/security-guardrails#who-says-yes">the two commands</a>.</p>' : `<p class="state waits">Yours counts for nothing until somebody from Security has confirmed it. Call them: ${safe(security)}.</p>`
   // Your last passkey that counts stays. One that nobody has confirmed goes without a touch.
   const off = (k: KeyRow): string => k.account === me && !k.standIn && (!k.confirmed || counts > 1) ? `<button type="button" class="quiet away"${k.confirmed ? ' data-touch="yes"' : ''}>Take it off</button>` : ''
   const row = (k: KeyRow, button: boolean): string => `<li data-key="${safe(k.id)}"><span>${safe(full(k.account))}, made ${clock(k.made)}, number ${safe(k.id.slice(0, 12))}</span>${k.confirmed ? '<b>Counts</b>' : button ? '<button type="button" class="confirm">Confirm with my key</button>' : '<b>Waits for its yes</b>'}${off(k)}</li>`

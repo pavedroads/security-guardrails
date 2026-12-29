@@ -85,9 +85,20 @@ describe('A new version of one of our own tools', () => {
   test('changes that went in without a key are named on the page, because this yes is the only one that they get', async t => {
     for (const [bare, only, says] of [[2, false, 'All 2 changes since v1.0.0 went in without a key, because one person built this alone. Your yes counts for them too'], [1, false, '1 of the 2 changes since v1.0.0 went in without a key, because one person built this alone. Your yes counts for it too'], [1, true, 'The change since v1.0.0 went in without a key, because one person built this alone. Your yes counts for it too']] as const) {
       const s = await asked(t, played(), { bare, ...(only ? { only } : {}) })
-      assert.deepEqual(s.looks().filter(line => /since/.test(line)), [`missing: ${says}`])
+      assert.deepEqual(s.looks().filter(line => /change/.test(line)), [`missing: ${says}`])
       assert.match(s.title()!, /can say yes/)
+      // A second real person holds nothing up by coming. What went in before is named, and the two read the version.
+      if (!only) assert.deepEqual((await asked(t, workFiles(), { bare })).looks().filter(line => /change/.test(line)), [`missing: ${says}`])
     }
+  })
+
+  test('one change went in without a key and another one came past us: the page names both, and says that nobody else has read either', async t => {
+    const about = (s: Awaited<ReturnType<typeof asked>>): string[] => s.looks().filter(line => /change/.test(line)), bare = 'missing: 1 of the 2 changes since v1.0.0 went in without a key, because one person built this alone. Your yes counts for it too', read = 'Nobody else has read any of the 2 changes in it.'
+    const alone = await asked(t, played(), { bare: 2, read: 1 })
+    assert.deepEqual(about(alone), [bare, `missing: ${read} You are the only real person here, so your yes counts for that too. The first one: ${ADDRESS}/requests/platform-workflows/${alone.commit}`])
+    assert.match(alone.title()!, /can say yes/)
+    const two = await asked(t, workFiles(), { bare: 2, read: 1 })
+    assert.deepEqual([about(two), two.seen()?.state], [[bare, `waits: ${read} The first one can still be read at ${ADDRESS}/requests/platform-workflows/${two.commit}`], 'waits'])
   })
 
   test('Two stand-in keys get out: nothing of ours gets a version with them', async t => {

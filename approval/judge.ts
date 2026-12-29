@@ -149,8 +149,10 @@ const ownWork = (change: Change, c: Company, real: string[]): boolean =>
   && !(change.repository === 'platform-deployments' && change.files.some(f => f.path.startsWith('apps/')))
   && change.writers.length > 0 && change.writers.every(w => real.some(r => same(c, r, w)))
 
+const MANY = 'More than a thousand pushes went to this branch, and we look no further back for who began it'
+
 export function judge(change: Change, company: Company, facts: Facts): Verdict {
-  const problems = [...(change.unknown ? ['GitHub does not say yet who sent this. We look again by ourselves'] : []), ...change.problems ?? [], ...saidTwice(change)], rehearsal = isRehearsal(change, company)
+  const problems = [...(change.unknown ? [change.many ? `${MANY}. The same change on a new branch helps` : 'GitHub does not say yet who sent this. We look again by ourselves'] : []), ...change.problems ?? [], ...saidTwice(change)], rehearsal = isRehearsal(change, company)
   const c = rehearsal ? company : realCompany(company, facts.real)
   let needs = [...needsOf(change, c, facts), ...(change.leavesOneAlone ? [{ id: 'fewer', count: 2, from: facts.real, not: [], can: 'have to say yes both, because afterwards one of them is alone', did: 'said yes both', word: 'and' as const }] : [])], note: Verdict['note'] = change.practice ? 'practice' : needs.length && rehearsal ? 'rehearsal' : undefined
   if (facts.touches === 2 && needs.length) needs.push(...change.writers.map(w => ({ id: `writer ${w}`, count: 1, from: [w], not: [], can: 'wrote it, and has to touch their key too', did: 'touched their key', word: 'and' as const })))
@@ -172,7 +174,7 @@ export function wrote(change: Change, c: Company): string {
   const played = isRehearsal(change, c), names = [...new Set(change.writers.map(w => shortName(c, played ? nameIn(c, ownerOf(change, c), w) : w)))]
   if (change.robot) return `${change.robot} wrote it`
   if (change.agent) return `The agent ${change.agent} wrote it`
-  if (change.strangers) return names.length ? `${list(names, 'and')} and somebody from outside wrote it` : 'Somebody from outside wrote it'
+  if (change.strangers) return names.length ? `${list(names, 'and')} and somebody from outside wrote it` : change.many ? 'There are too many pushes to tell who wrote it' : 'Somebody from outside wrote it'
   return `${list(names, 'and') || (change.byPave || change.asks ? 'Pave' : 'Nobody we know')} ${change.byPave || change.asks ? 'asked for it' : 'wrote it'}`
 }
 
@@ -206,6 +208,7 @@ function title(change: Change, c: Company, needs: Verdict['needs'], problems: st
 /** What somebody hears who is not one of those we ask. Undefined: their yes counts. */
 export function mayNot(change: Change, company: Company, facts: Facts, me: Yes): string | undefined {
   // A yes from before we know whose change it is would be asked again a minute later.
+  if (change.unknown && change.many) return `No. ${MANY}. The same change on a new branch helps.`
   if (change.unknown) return 'Not yet. GitHub does not say who sent this, so we don\'t know whom to ask. Mostly that takes a minute, sometimes longer. Then open this page again.'
   const rehearsal = isRehearsal(change, company), c = rehearsal ? company : realCompany(company, facts.real), team = ownerOf(change, company)
   const verdict = judge(change, company, facts), open = verdict.needs.filter(n => n.by.length < n.count)

@@ -5,8 +5,9 @@ import type { GitHub } from './github.ts'
 import { type Keep, kept } from './keep.ts'
 import type { Lists } from './requests.ts'
 
-/** `listed`: the images whose line stands on main. `lists.blocked` also has what was blocked here a moment ago. */
-export type World = { company: Company, lists: Lists, listed: string[], real: string[], alone: boolean, strangers: { repository: string, commit: string }[], unreadable: { repository: string, path: string }[], at: number }
+/** `listed`: the images whose line stands on main. `lists.blocked` also has what was blocked here a moment ago.
+ *  `strangers`: what came past us. `moved`: main no longer follows this commit, the last one that came through here. */
+export type World = { company: Company, lists: Lists, listed: string[], real: string[], alone: boolean, strangers: { repository: string, commit: string, moved?: string }[], unreadable: { repository: string, path: string }[], at: number }
 type Options = { github: GitHub, keep: Keep, hasKey: (account: string) => boolean, app: number, now?: () => Date, decide?: (company: Company, lists: Lists) => void }
 
 export class Around {
@@ -22,8 +23,18 @@ export class Around {
   /** At most half a minute old. While GitHub does not answer, the last one counts. */
   async now(): Promise<World> {
     if (this.#had && Date.now() - this.#had.at < 30_000) return this.#had
-    try { this.#had = await this.#look() } catch (error) { if (!this.#had || Date.now() - this.#had.at > 3_600_000) throw error }
+    try { this.#had = await this.#look() } catch (error) {
+      if (!this.#had || Date.now() - this.#had.at > 3_600_000) throw error
+      this.#had = { ...this.#had, ...this.#people(this.#had.company) }
+    }
     return this.#had!
+  }
+  /** Whose passkey counts stands in our own memory and not at GitHub, so it is counted anew also while GitHub is silent. Once a second person counts, nobody is alone any more, for good: also when this service begins again with nothing in its hands. */
+  #people(company: Company): Pick<World, 'real' | 'alone'> {
+    const { keep, hasKey } = this.#o, real = realPeople(company, person => [...company.accounts].some(([account, who]) => who === person && hasKey(account)))
+    if (!keep.fact('begun')) { keep.setFact('begun', new Date().toISOString()); if (realPeople(company, () => true).length > 1) keep.setFact('second person', 'the files named two when this service began') }
+    if (real.length > 1) keep.setFact('second person', real.join(', '))
+    return { real, alone: !keep.fact('second person') && real.length < 2 }
   }
   forget() { this.#had = undefined }
   /** `company-org` may say something new. While GitHub does not answer, the last one counts. */
@@ -39,26 +50,21 @@ export class Around {
   }
 
   async #look(): Promise<World> {
-    const { github, keep, hasKey, now = () => new Date() } = this.#o, strangers: World['strangers'] = []
+    const { github, keep, now = () => new Date() } = this.#o, strangers: World['strangers'] = []
     const companyOrg = await this.#believed('company-org', strangers), securityGuardrails = await this.#believed('security-guardrails', strangers)
     // What stands in platform-deployments runs, whoever put it there: the clusters follow it, and not us. So this only tells Security, and nothing here waits for the answer.
     // While GitHub says nothing about it, what we knew still holds. Nobody can say then that it is over.
-    await this.#believed('platform-deployments', strangers).catch(() => { strangers.push(...(this.#had?.strangers ?? JSON.parse(keep.fact('came past us') ?? '[]') as World['strangers']).filter(s => s.repository === 'platform-deployments' && !keep.fact(`agreed ${kept(s.repository)} ${s.commit}`))) })
+    await this.#believed('platform-deployments', strangers).catch(() => { strangers.push(...(this.#had?.strangers ?? JSON.parse(keep.fact('came past us') ?? '[]') as World['strangers']).filter(s => s.repository === 'platform-deployments' && (s.moved || !keep.fact(`agreed ${kept(s.repository)} ${s.commit}`)))) })
     const { files, broken } = await this.#read('company-org', companyOrg, path => /^([a-z-]+|teams\/[a-z0-9-]+)\.yaml$/.test(path))
     const { files: lists, broken: more } = await this.#read('security-guardrails', securityGuardrails, path => /^(build-versions|blocked|rules\/sec-03)\.yaml$/.test(path))
     const company = readCompany(files, now())
     this.#companyOrg = files; this.#apps = company.apps
-    const keyed = (person: string): boolean => [...company.accounts].some(([account, who]) => who === person && hasKey(account))
-    const named = realPeople(company, () => true), real = realPeople(company, keyed)
-    // It ends for good when a second one counts, and does not come back when this service begins again with nothing in its hands.
-    if (!keep.fact('begun')) { keep.setFact('begun', new Date().toISOString()); if (named.length > 1) keep.setFact('second person', 'the files named two when this service began') }
-    if (real.length > 1) keep.setFact('second person', real.join(', '))
     const sec03 = parse(lists.get('rules/sec-03.yaml') ?? '{}')?.limits ?? {}
     const listed: string[] = (parse(lists.get('blocked.yaml') ?? '[]') ?? []).map(String)
     const decided = { versions: parse(lists.get('build-versions.yaml') ?? '{}') ?? {}, blocked: [...listed], people: Number(sec03.people ?? 2), touches: Number(sec03.touches ?? 1) }
     this.#o.decide?.(company, decided)                            // whom Security has put out, and what it has blocked, a minute ago (hurry.ts)
     return {
-      company, real, alone: !keep.fact('second person') && real.length < 2, strangers, at: Date.now(),
+      company, ...this.#people(company), strangers, at: Date.now(),
       unreadable: [...broken.map(path => ({ repository: 'company-org', path })), ...more.map(path => ({ repository: 'security-guardrails', path }))],
       lists: decided, listed,
     }
@@ -74,7 +80,8 @@ export class Around {
     const { status, json } = await github.get(repository, `compare/${had}...${head}?per_page=100`, { missing: true })
     // An older main than the one we know is an answer that comes late, or somebody else looked at the same time and was faster. One that GitHub can't compare may be too new for it. After a minute it is neither: then somebody has moved main.
     if (status !== 200 || json.status === 'behind') { const since = this.#older.get(repository) ?? Date.now(); this.#older.set(repository, since); if (Date.now() - since < 60_000) return had } else this.#older.delete(repository)
-    if (json.status !== 'ahead') { strangers.push({ repository, commit: head }); return had }
+    // Its newest commit does not show what else is new on that line, and what is gone. So nobody is asked for a yes, and it is over when main is back there.
+    if (json.status !== 'ahead') { strangers.push({ repository, commit: head, moved: had }); return had }
     let last = had
     for (const commit of json.commits) {
       if (!await cameThrough(github, keep, this.#o.app, repository, commit.sha)) { strangers.push({ repository, commit: commit.sha }); break }

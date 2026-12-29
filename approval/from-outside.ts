@@ -32,10 +32,10 @@ export async function keyNews(address: string | undefined, now = new Date()): Pr
   if (!address) return []
   try { return (await byHand(address, now)).map(t => ({ says: `${t.says} That was at ${clock(t.since)}. Call them: was it really them?` })) } catch { return [{ says: 'Nobody can see now whether the emergency key was used: by-hand does not answer.' }] }
 }
-/** A commit that nobody said yes to here. Our lists wait for that yes. What stands in platform-deployments runs already. */
-export const cameNews = ({ repository, commit }: { repository: string, commit: string }, site: string): News => ({
-  says: `The commit ${commit.slice(0, 12)} in ${repository} came past us. ${repository === 'platform-deployments' ? 'Nobody said yes to it here, and the clusters follow it all the same. Security reads it now, and takes it back when nobody knows it.' : 'Until Security has looked at it, the files before it count.'}`,
-  page: `${site}/alarms/commit-came-past-us/`, read: `/requests/${repository}/${commit}`,
+/** A commit that nobody said yes to here. Our lists wait for that yes. What stands in platform-deployments runs already. `moved`: somebody moved main away from this one, and no yes helps. */
+export const cameNews = ({ repository, commit, moved }: { repository: string, commit: string, moved?: string }, site: string): News => ({
+  says: moved ? `Somebody moved main of ${repository} away from ${moved.slice(0, 12)}, the last commit that came through here. ${repository === 'platform-deployments' ? 'The clusters follow it all the same.' : 'The files from before count.'} No yes helps here. It is over when main is back there.` : `The commit ${commit.slice(0, 12)} in ${repository} came past us. ${repository === 'platform-deployments' ? 'Nobody said yes to it here, and the clusters follow it all the same. Security reads it now, and takes it back when nobody knows it.' : 'Until Security has looked at it, the files before it count.'}`,
+  page: `${site}/alarms/commit-came-past-us/`, ...(moved ? {} : { read: `/requests/${repository}/${commit}` }),
 })
 /** The alarms that ring for Security now, with the name of the program and the cluster. Their public issue names nothing and sends Security to our page. */
 export async function alarmNews(address: string | undefined, site: string): Promise<News[]> {

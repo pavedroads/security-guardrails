@@ -73,6 +73,12 @@ The writer SHALL be the person whose account sent the commits to GitHub, never t
 - **THEN** nobody can say yes, and nothing passes
 - **AND** it goes on by itself as soon as GitHub says it
 
+#### Scenario: More than a thousand pushes to one branch
+- **GIVEN** so many pushes went to a branch that we don't look back to the first one
+- **WHEN** Owen opens a pull request from it
+- **THEN** two of us read it, as if a stranger had written it, and the page says why
+- **AND** one that Pave opened says that the same change on a new branch helps
+
 ### Requirement: The buddy team steps in when nobody is there
 When nobody of the team can give a yes, because they are gone or `away` in the team file, the approval service SHALL ask the buddy team that this team named, for every kind of yes. While an approver of the team is there, the buddy team SHALL not put its apps live. The buddy team of Security is Platform. Platform also SHALL stand in for a buddy team that does not exist yet.
 
@@ -177,7 +183,7 @@ What the approval service writes down SHALL stand under the name of the app. Whe
 - **AND** when the new name came into `company-org` past us, it says that Security has to look at that first
 
 ### Requirement: Only what came through here counts
-The files on `main` of `company-org` and `security-guardrails` SHALL decide who may say yes, never those in the pull request. A commit there that the approval service did not let in SHALL call Security, and count for nothing until they have said yes to it on the page. One in `platform-deployments` SHALL call Security too. While Security is invented, it SHALL call an owner.
+The files on `main` of `company-org` and `security-guardrails` SHALL decide who may say yes, never those in the pull request. A commit there that the approval service did not let in SHALL call Security, and count for nothing until they have said yes to it on the page. One in `platform-deployments` SHALL call Security too. While Security is invented, it SHALL call an owner. Whom it calls SHALL come from the files that count.
 
 #### Scenario: An owner for three minutes
 - **WHEN** a thief with an owner's sign-in switches the rule of `company-org` off, pushes the line `evil: approver`, and switches it on again
@@ -191,6 +197,31 @@ The files on `main` of `company-org` and `security-guardrails` SHALL decide who 
 - **GIVEN** a commit in `platform-deployments` came past us, and Security was called
 - **WHEN** GitHub does not answer for an hour
 - **THEN** nobody says that it is over
+
+#### Scenario: GitHub falls silent just after a yes
+- **GIVEN** a commit in `company-org` came past us, and Security was called
+- **WHEN** Amara says yes to it, and GitHub does not answer in that second
+- **THEN** the yes is kept, and the commit counts as soon as GitHub answers again
+- **AND** nobody touches a key twice
+
+#### Scenario: A commit that names another owner
+- **WHEN** a commit in `company-org` that came past us makes `evil` the owner in place of the real one
+- **THEN** the alarm calls the owner from the files before it, and never `evil`
+
+#### Scenario: Nobody can say in that minute whom to call
+- **WHEN** nobody can read the files that count in the minute in which such an alarm opens
+- **THEN** the alarm waits for the next look, one minute later, and then calls the right ones
+- **AND** when there is no answer again, it opens all the same
+
+#### Scenario: A commit without a file
+- **WHEN** somebody pushes a commit that changes no file straight to `main` of `company-org`
+- **THEN** it waits for a yes like any other, and its page says "No file changes in it"
+
+#### Scenario: Somebody moves main
+- **WHEN** a forced push takes `main` of `company-org` away from the last commit that came through here
+- **THEN** Security is called, the files from before count, and the page names that last commit
+- **AND** nobody is asked for a yes, because the newest commit does not show what else is new there, and what is gone
+- **AND** it is over when `main` is back at that commit, and stays one alarm until then, whatever comes on top of it or whether GitHub answers
 
 ### Requirement: A robot's version lines need one approver
 When every commit comes from Dependabot or `upkeep` and only version lines changed, one approver SHALL be enough. At level 3 Pave may then merge without a person, but never a new major version, a new maker or the end of a base. The approval service SHALL decide this itself, from the changed lines. Two of us SHALL read a robot's change in `company-org`, `platform-workflows`, `security-guardrails`, `platform-clusters` and `platform-agents`, and any line that is no version.
@@ -251,6 +282,11 @@ While one real person alone counts and `aloneWithoutKey` is on, a pull request i
 - **THEN** the alarm rings, and neither this commit nor what follows it counts
 - **AND** that ends with a yes with a key, or when `main` is put back to where it was
 
+#### Scenario: A version with both kinds of changes
+- **GIVEN** since the last version of a tool one change went in without a key, and another one came past us
+- **WHEN** they open the page of the next version
+- **THEN** it names the one without a key, and says that nobody else has read either of the two
+
 #### Scenario: An agent with their sign-in
 - **WHEN** an agent works with this person's own sign-in at GitHub, and not through Pave
 - **THEN** it counts as this person, because GitHub can't tell the two apart
@@ -258,6 +294,7 @@ While one real person alone counts and `aloneWithoutKey` is on, a pull request i
 #### Scenario: The second person comes
 - **WHEN** a second real person makes a passkey, and it counts
 - **THEN** each open change waits for somebody who did not write it, and nobody had to switch anything
+- **AND** that holds from this moment on, also while GitHub is silent
 
 ### Requirement: The permit names the app, the environment and the image
 After the yes to production, the approval service SHALL sign a permit (`company-specs/evidence`) for this app, environment and image. First it SHALL itself read the pull request, the proofs and any no of our scanner, never from Pave. A look inside and a new secret SHALL each need a short one. For a secret the page SHALL show the app, the secret, who typed it and the first 16 letters of the sealed value's digest, for both to compare. That permit goes to Pave with the answer, never into our store.

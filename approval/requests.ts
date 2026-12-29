@@ -5,7 +5,7 @@ import { parse } from 'yaml'
 import { appChange, toOutside } from './app-file.ts'
 import { appThatEnds, pauseIn } from './cell-file.ts'
 import { type Company, oursAt } from './company.ts'
-import type { GitHub } from './github.ts'
+import type { Answer, GitHub } from './github.ts'
 import { ownerOf, wrote } from './judge.ts'
 import { partnerFile } from './partner-file.ts'
 import { type Fact, type Sheet, makeSheet, plain, valuesOf } from './sheet.ts'
@@ -75,7 +75,8 @@ export async function readRequest(around: Around, repository: string, pull: Pull
     ...(!byPave && !robot && strangers ? { strangers } : {}),
     // Some seconds after a push GitHub shows it and does not say yet whose it is. Nobody is blamed for that, and nobody is asked. After two minutes it counts as somebody from outside.
     // What Pave opened waits until GitHub says it, however long that takes: which proofs a release needs depends on it.
-    ...(!sent.length && own(pull) && (isRobot(pull.user, 'platform') || Date.now() - Date.parse(pull.updated_at ?? '') < 120_000) ? { unknown: true } : {}),
+    ...(!sent.length && own(pull) && (isRobot(pull.user, 'platform') || (sent !== MANY && Date.now() - Date.parse(pull.updated_at ?? '') < 120_000)) ? { unknown: true } : {}),
+    ...(sent === MANY ? { many: true } : {}),
   }
   problems.push(...await ownCheck(around, repository, pull, listed.some(f => f.filename === CI || f.previous_filename === CI)))
   const cell = byPave && repository === 'platform-deployments' ? cellOf(change) : undefined
@@ -121,27 +122,39 @@ export async function readCommit(around: Around, repository: string, commit: str
     }
     files.push(file)
   }
+  if (!files.length) files.push({ path: 'nothing' })                      // one without a file came past us like any other, and what follows it waits for a yes
   const [pull] = await github.mergedAs(repository, commit, true)         // whoever wrote it for another branch wrote it here too
   const sent = pull ? await senders(github, repository, pull) : await pusher(github, repository, commit)
   const { people, strangers } = whoIn(company, sent)
-  const change: Change = { repository, files, problems, writers: people, ...(strangers ? { strangers } : {}) }
+  const change: Change = { repository, files, problems, writers: people, ...(strangers ? { strangers } : {}), ...(sent === MANY ? { many: true } : {}) }
   const request = { id: `${repository}/${commit}`, repository, number: 0, head: commit, start: parent ?? '', url: String(json.html_url), opener: '', theirs: { title: plain(String(json.commit?.message ?? '').split('\n')[0], 200), text: '' }, change, afterwards: true as const }
-  const [sheet, ...former] = namesOf(repository).map(called => { const { facts, changes } = describe(request, undefined, listed, company, called); return makeSheet(`Read a change that is already in ${called}`, facts, changes) }) as [Sheet, ...Sheet[]]
+  const [sheet, ...former] = namesOf(repository).map(called => { const { facts, changes } = describe(request, undefined, listed, company, called); return makeSheet(`Read a change that is already in ${called}`, facts, changes.length ? changes : ['No file changes in it']) }) as [Sheet, ...Sheet[]]
   return { ...request, sheet, former }
 }
 
-/** The last pushes to a branch, the newest first. GitHub gives a hundred at most, and a page number changes nothing there. */
-const pushesTo = async (github: GitHub, repository: string, branch: string): Promise<any[]> => [...(await github.get(repository, `activity?ref=${encodeURIComponent(`refs/heads/${branch}`)}&per_page=100`)).json as any[]]
+/** How far back we look for the pushes to one branch. */
+const FAR = 1000
+/** The pushes to a branch, the newest first. GitHub gives a hundred at a time. A page number changes nothing there, and each page says where the next one begins. */
+async function pushesTo(github: GitHub, repository: string, branch: string): Promise<any[]> {
+  const out: any[] = []
+  for (let next: string | undefined = ''; next !== undefined && out.length < FAR;) {
+    const page: Answer = await github.get(repository, `activity?ref=${encodeURIComponent(`refs/heads/${branch}`)}&per_page=100${next && `&after=${next}`}`)
+    out.push(...page.json); next = page.next
+  }
+  return out
+}
 
-/** Who sent this commit straight to main? The first push that brought it. Did nobody ever take main back? Then it came only once, and from the newest one on we find it sooner. */
+/** Who sent this commit straight to main? The first push that brought it. Did nobody ever take main back? Then it came only once, mostly as the newest one of its push, and else we find it sooner from the newest push on.
+ *  To look into a push costs a question, so we look into a hundred of them. Of more than that, and with a main that was taken back, nobody could say which one was the first. */
 async function pusher(github: GitHub, repository: string, commit: string): Promise<Account[]> {
-  const pushes = await pushesTo(github, repository, 'main')
-  if (!pushes.every(p => ['push', 'pr_merge', 'branch_creation'].includes(p.activity_type))) pushes.reverse()
-  for (const { before, after, actor } of pushes) {
+  const pushes = await pushesTo(github, repository, 'main'), once = pushes.every(p => ['push', 'pr_merge', 'branch_creation'].includes(p.activity_type)), its = once && pushes.find(p => p.after === commit)
+  if (its) return [its.actor ?? GONE]
+  if (!once && pushes.length > 100) return MANY
+  for (const { before, after, actor } of once ? pushes.slice(0, 100) : pushes.toReversed()) {
     if (after !== commit && (/^0+$/.test(before) || !((await github.get(repository, `compare/${before}...${after}`, { missing: true })).json?.commits ?? []).some((c: any) => c.sha === commit))) continue
     return [actor ?? GONE]
   }
-  return []
+  return pushes.length > 100 ? MANY : []
 }
 
 const GONE: Account = { login: 'somebody who is gone' }
@@ -150,15 +163,17 @@ function whoIn(company: Company, sent: Account[]): { people: string[], strangers
   const each = sent.map(({ id }) => oursAt(company, id))
   return { people: [...new Set(each.flat())], strangers: !each.length || each.some(names => !names.length) }
 }
+/** Nobody, and it stays so: there were more pushes than we look at. */
+const MANY: Account[] = []
 /** Whoever sent the commits of this branch to GitHub. The names inside the commits say nothing: anybody can write any name there. Empty: nobody can tell. */
 export async function senders(github: GitHub, repository: string, pull: Pull): Promise<Account[]> {
   if (!own(pull)) return []                                                             // from a copy outside
-  const all = await pushesTo(github, repository, pull.head.ref)
+  const all = await pushesTo(github, repository, pull.head.ref), full = all.length >= FAR
   // Newest first. A branch of the same name may have lived and gone before.
   if (pull.merged_at && all[0]?.activity_type === 'branch_deletion') all.shift()       // it went away after the merge
   const gone = all.findIndex(a => a.activity_type === 'branch_deletion'), now = gone < 0 ? all : all.slice(0, gone)
   if (now[0]?.after !== pull.head.sha) return []                                        // GitHub does not know yet, or no longer
-  if (now.at(-1)?.activity_type !== 'branch_creation') return []                        // the beginning is missing
+  if (now.at(-1)?.activity_type !== 'branch_creation') return full && gone < 0 ? MANY : []   // the beginning is missing
   return [...new Map(now.map(({ actor }): [unknown, Account] => [actor?.id, actor ?? GONE])).values()]
 }
 

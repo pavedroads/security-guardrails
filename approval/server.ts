@@ -9,7 +9,7 @@ import { alarmNews, cameNews, keyNews } from './from-outside.ts'
 import { appJwt, GitHub, Said } from './github.ts'
 import { Hurry } from './hurry.ts'
 import { hurryAnswer, hurryPage } from './hurry-page.ts'
-import { Keep } from './keep.ts'
+import { Keep, kept } from './keep.ts'
 import { openKeys, signAsApp, signCall } from './keys.ts'
 import { NewKeys } from './new-keys.ts'
 import { byHand, clock, homePage, keysPage, type Link, overPage, requestPage, wordPage } from './page.ts'
@@ -66,7 +66,7 @@ export class Approval {
     this.pave = parts.pave
     this.hurry = new Hurry({ keep: this.keep, passkeys: this.passkeys, github: this.github, address: settings.address, ...(parts.pave ? { pave: parts.pave } : {}), ...(settings.site ? { site: settings.site } : {}), ...(parts.log ? { log: parts.log } : {}) })
     this.newKeys = new NewKeys({ keep: this.keep, passkeys: this.passkeys, github: this.github, address: settings.address, ...(settings.site ? { site: settings.site } : {}), ...(parts.log ? { log: parts.log } : {}) })
-    this.around = new Around({ github: this.github, keep: this.keep, app: settings.app, decide: this.hurry.decide, hasKey: account => this.passkeys.keysOf(account).some(k => !k.stand_in) })
+    this.around = new Around({ github: this.github, keep: this.keep, app: settings.app, decide: this.hurry.decide, hasKey: account => this.#hasKey(account) })
     const production = parts.production?.(this)
     this.desk = new Desk({
       github: this.github, keep: this.keep, around: this.around, organisation: settings.organisation, app: settings.app, address: settings.address, everywhere: settings.everywhere === true, aloneWithoutKey: settings.aloneWithoutKey === true, hurry: this.hurry,
@@ -200,6 +200,8 @@ export class Approval {
   async #find(path: string): Promise<Seen> {
     const [, one = '', two] = REQUEST.exec(path) ?? []
     const known = two ? undefined : this.desk.record(one)
+    const moved = two?.length === 40 ? (await this.around.now()).strangers.find(s => s.moved && s.commit === two && kept(s.repository) === kept(one))?.moved : undefined
+    if (moved) throw new NotHere('Somebody moved main', `main of ${one} no longer follows ${moved}, the last commit that came through here. The newest commit does not show what else is new there, and what is gone. So no yes helps here. It is over when main is back there.`)
     const seen = known?.request.ask ? await this.desk.ask(known.request.ask) : known ? await this.desk.one(known.request.repository, known.request.number) : two?.length === 40 ? await this.desk.afterwards(one, two) : two ? await this.desk.one(one, Number(two)) : undefined
     if (!seen && !two && RECORD.test(one)) return this.#byRecord(one)
     const none = 'No open request has this name. It may be merged or closed already.'
@@ -231,8 +233,11 @@ export class Approval {
     }
     if (path === '/keys') {
       const row = (k: any) => ({ id: k.id, account: k.account, made: k.made, confirmed: k.confirmed !== null, standIn: k.stand_in === 1 })
-      const waiting = this.#security(me, standIn, world.company) ? this.passkeys.waiting().filter(k => k.account !== me) : []
-      return keysPage(me, this.passkeys.keysOf(me, true).map(row), waiting.map(row), world.company.accounts.has(me) || !standIn, { alone: world.alone, security: this.#whoOfSecurity(world.company, me) })
+      const waiting = this.#security(me, standIn, world.company) ? this.passkeys.waiting().filter(k => k.account !== me && (!standIn || k.stand_in === 1)) : []
+      // Nobody can call somebody invented. So a real person reads which real one can confirm it here. While there is none, it is done at the console.
+      const mayConfirm = (account: string): boolean => account !== me && this.#security(account, false, world.company) && this.#hasKey(account)
+      const others = standIn ? [] : [...new Set([...world.company.accounts].filter(([account]) => mayConfirm(account)).map(([, person]) => shortName(world.company, person)))]
+      return keysPage(me, this.passkeys.keysOf(me, true).map(row), waiting.map(row), world.company.accounts.has(me) || !standIn, { alone: !others.length, security: list(others, 'or') || this.#whoOfSecurity(world.company, me) })
     }
     const hurry = await hurryPage(this.hurry, path, me, standIn, world)
     if (hurry) return hurry
@@ -244,6 +249,8 @@ export class Approval {
 
   #whoOfSecurity = (company: Company, me: string): string => list((company.teams.get('security')?.members ?? []).filter(m => m.role === 'security' && !m.away && m.name !== me).map(m => shortName(company, m.name)), 'or') || 'nobody of them is there'
   #security = (me: string, standIn: boolean, company: Company): boolean => isSecurity(company, me, standIn)
+  /** A passkey that counts, and none of code from a rehearsal. */
+  #hasKey = (account: string): boolean => this.passkeys.keysOf(account).some(k => k.stand_in === 0)
 
   async #answer(path: string, me: string, said: any): Promise<object> {
     const { company } = await this.around.now(), key = /^\/keys\/([\w-]{1,200})\/(ask|confirm)$/.exec(path), away = /^\/keys\/([\w-]{1,200})\/(away-ask|away)$/.exec(path)
@@ -272,7 +279,7 @@ export class Approval {
       if (of.account !== me && ((standIn && of.stand_in !== 1) || !this.#security(me, standIn, company))) throw new Stop(403, 'No. Their own old passkey, or one person from Security, confirms it.')
       if (key[2] === 'ask') return this.passkeys.askYes(me, text)
       this.passkeys.confirm(key[1]!, await this.passkeys.yes(me, said))
-      this.around.forget()
+      this.around.again()
       return { say: `From now on this passkey can say yes for ${of.account}.` }
     }
     const hurried = await hurryAnswer(this.hurry, this.passkeys, path, me, said)

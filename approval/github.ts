@@ -2,7 +2,8 @@
 import { Clock } from './clock.ts'
 
 export type Rights = Record<string, 'read' | 'write'>
-export type Answer = { status: number, json: any, text: string, same: boolean }
+/** `next`: a list without page numbers goes on there. */
+export type Answer = { status: number, json: any, text: string, same: boolean, next?: string }
 
 const NEWEST = '2022-11-28'
 export class Said extends Error {
@@ -93,7 +94,8 @@ export class GitHub {
     if (answer.status === 304 && known) return { ...known.answer, same: true }
     const text = await answer.text()
     if (!answer.ok && !(options.missing && [404, 422].includes(answer.status))) throw new Said(`GitHub answers ${answer.status} to ${address}: ${text.slice(0, 200)}`, answer.status)
-    const out: Answer = { status: answer.status, text, json: options.accept?.includes('raw') || !text ? undefined : JSON.parse(text), same: false }
+    const next = /[?&]after=([^&>]+)[^>]*>; rel="next"/.exec(answer.headers.get('link') ?? '')?.[1]
+    const out: Answer = { status: answer.status, text, json: options.accept?.includes('raw') || !text ? undefined : JSON.parse(text), same: false, ...(next ? { next } : {}) }
     const mark = answer.headers.get('etag')
     if (mark && answer.ok) {
       if (this.#known.size > 3000) this.#known.clear()
