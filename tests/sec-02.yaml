@@ -1,5 +1,5 @@
 rule: SEC-02
 cases:
-  - {what: The list of parts lies beside the image and our shared build signed it, given: {partsList: signed by app.yml@v1.0.0}, answer: passes}
+  - {what: The list of parts lies beside the image and our shared build signed it, given: {partsList: signed by app.yml@v1.3.0}, answer: passes}
   - {what: There is no list of parts, given: {partsList: none}, answer: refused, says: Nobody knows what is in this image.}
   - {what: The list of parts belongs to another image, given: {partsList: signed for another digest}, answer: refused, says: Nobody knows what is in this image.}

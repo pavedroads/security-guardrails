@@ -1,6 +1,6 @@
 // What the approval service knows about people and rules: the files on main of `company-org` and `security-guardrails`, up to the last commit that came through here.
 import { parse } from 'yaml'
-import { type Company, onGitHub, readable, readCompany, realPeople } from './company.ts'
+import { type Company, readable, readCompany, realPeople } from './company.ts'
 import type { GitHub } from './github.ts'
 import { type Keep, kept } from './keep.ts'
 import type { Lists } from './requests.ts'
@@ -17,8 +17,7 @@ export class Around {
   #companyOrg = new Map<string, string>()
   /** Since when GitHub names an older commit of `main` than the one that we have seen, for each repository. */
   #older = new Map<string, number>()
-  #apps: Company['apps'] = new Map()
-  constructor(options: Options) { this.#o = options; options.github.names = repository => onGitHub({ apps: this.#apps }, repository) }
+  constructor(options: Options) { this.#o = options }
 
   /** At most half a minute old. While GitHub does not answer, the last one counts. */
   async now(): Promise<World> {
@@ -58,7 +57,7 @@ export class Around {
     const { files, broken } = await this.#read('company-org', companyOrg, path => /^([a-z-]+|teams\/[a-z0-9-]+)\.yaml$/.test(path))
     const { files: lists, broken: more } = await this.#read('security-guardrails', securityGuardrails, path => /^(build-versions|blocked|rules\/sec-03)\.yaml$/.test(path))
     const company = readCompany(files, now())
-    this.#companyOrg = files; this.#apps = company.apps
+    this.#companyOrg = files
     const sec03 = parse(lists.get('rules/sec-03.yaml') ?? '{}')?.limits ?? {}
     const listed: string[] = (parse(lists.get('blocked.yaml') ?? '[]') ?? []).map(String)
     const decided = { versions: parse(lists.get('build-versions.yaml') ?? '{}') ?? {}, blocked: [...listed], people: Number(sec03.people ?? 2), touches: Number(sec03.touches ?? 1) }
@@ -118,9 +117,6 @@ export class Around {
     return broken
   }
 }
-
-/** Until Security has looked at a change that came past us, we read company-org as it was before. So the new name of a repository may stand there, and we don't know it. */
-export const companyOrgWaits = ({ strangers }: Pick<World, 'strangers'>): string | undefined => strangers.some(s => s.repository === 'company-org') ? 'A change in company-org came past us, and Security has to look at it first' : undefined
 
 /** Did this commit come into main through a pull request that our check let in? GitHub keeps our check, and only our App can set it. */
 export async function cameThrough(github: GitHub, keep: Pick<Keep, 'fact' | 'wasLetIn'>, app: number, repository: string, commit: string): Promise<string | undefined> {

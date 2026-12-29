@@ -1,6 +1,6 @@
 // One pull request, read by ourselves from GitHub. What it says about itself is a quotation; what counts is what GitHub knows about it.
 import { createHash } from 'node:crypto'
-import { buildHome, isRobot, namesOf } from '@pavedroads/company-specs/words'
+import { isRobot, sharedBuild } from '@pavedroads/company-specs/words'
 import { parse } from 'yaml'
 import { appChange, toOutside } from './app-file.ts'
 import { appThatEnds, pauseIn } from './cell-file.ts'
@@ -21,13 +21,9 @@ export type Request = {
   id: string, repository: string, number: number, head: string, start: string, url: string, opener: string
   theirs: { title: string, text: string }
   change: Change, cell?: Cell, record?: string, ask?: Ask, afterwards?: true, sheet: Sheet
-  former?: Sheet[]                     // the same text with each older name of the repository. Somebody may have signed one of those
   price?: string                       // what Pave says about the money, for the page only. Nobody signs it
 }
-/** The texts that count for this request, whichever of them somebody has signed. The first one is what the page shows. */
-export const sheetsOf = ({ sheet, former = [] }: Pick<Request, 'sheet' | 'former'>): Sheet[] => [sheet, ...former]
-export const digestsOf = (request: Pick<Request, 'sheet' | 'former'>): string[] => sheetsOf(request).map(s => s.digest)
-/** Does this branch lie in our own repository, and not in a copy outside? GitHub's number for a repository says so. A name would not: it changes, and then everybody of ours would be a stranger for a minute. */
+/** Does this branch lie in our own repository, and not in a copy outside? GitHub's number for a repository says so. A name would not: one of our own can get another one, and then everybody of ours would be a stranger for a minute. */
 const own = ({ head, base }: Pick<Pull, 'head' | 'base'>): boolean => typeof head.repo?.id === 'number' && head.repo.id === base.repo.id
 type Around = { github: GitHub, organisation: string, company: Company, lists: Lists, asker?: (record: string) => string | undefined, ended?: (record: string) => string | undefined, back?: (cell: Cell) => Promise<string | undefined> }
 
@@ -96,8 +92,7 @@ export async function readRequest(around: Around, repository: string, pull: Pull
   if (byPave && files.length === 1 && files[0]!.path === '.github/dependabot.yml') change.copied = isCopy(await github.file('company-org', 'settings/dependabot.yml', 'main'), await github.file(repository, '.github/dependabot.yml', head))
   const request = { id: `${repository}/${pull.number}`, repository, number: pull.number, head, start, url: pull.html_url, opener: pull.user.login, theirs: { title: plain(pull.title, 200), text: plain(pull.body ?? '', 600, true) }, change, ...(cell ? { cell } : {}), ...(record ? { record } : {}) }
   const price = cell?.environment === 'production' ? priceIn(pull.body) : undefined
-  const [sheet, ...former] = namesOf(repository).map(called => describe(request, pull, listed, company, called)) as [Sheet, ...Sheet[]]
-  return { ...request, sheet, former, ...(price ? { price } : {}) }
+  return { ...request, sheet: describe(request, pull, listed, company), ...(price ? { price } : {}) }
 }
 
 /** Pave writes the last line of its pull requests. What stands above it may hold somebody's own words. */
@@ -128,8 +123,8 @@ export async function readCommit(around: Around, repository: string, commit: str
   const { people, strangers } = whoIn(company, sent)
   const change: Change = { repository, files, problems, writers: people, ...(strangers ? { strangers } : {}), ...(sent === MANY ? { many: true } : {}) }
   const request = { id: `${repository}/${commit}`, repository, number: 0, head: commit, start: parent ?? '', url: String(json.html_url), opener: '', theirs: { title: plain(String(json.commit?.message ?? '').split('\n')[0], 200), text: '' }, change, afterwards: true as const }
-  const [sheet, ...former] = namesOf(repository).map(called => { const { facts, changes } = describe(request, undefined, listed, company, called); return makeSheet(`Read a change that is already in ${called}`, facts, changes.length ? changes : ['No file changes in it']) }) as [Sheet, ...Sheet[]]
-  return { ...request, sheet, former }
+  const { facts, changes } = describe(request, undefined, listed, company)
+  return { ...request, sheet: makeSheet(`Read a change that is already in ${repository}`, facts, changes.length ? changes : ['No file changes in it']) }
 }
 
 /** How far back we look for the pushes to one branch. */
@@ -199,7 +194,7 @@ export async function ownCheck(around: Pick<Around, 'github' | 'organisation' | 
   if (red) return [`Our own check is red: ${red.conclusion === 'failure' ? 'it failed' : plain(red.conclusion, 30)}`]
   if (!counts.length) return []
   // GitHub says which files a run names, also when the job that calls them was skipped. So the call itself may have nothing beside it that skips it.
-  const calls = counts.map(v => `${organisation}/${buildHome(v)}/.github/workflows/${kind}.yml@${v}`), called = runs.every(r => (r.referenced_workflows ?? []).some((w: any) => calls.includes(w.path) && counts.some(v => w.ref === `refs/tags/${v}`)))
+  const calls = counts.map(v => `${organisation}/${sharedBuild}/.github/workflows/${kind}.yml@${v}`), called = runs.every(r => (r.referenced_workflows ?? []).some((w: any) => calls.includes(w.path) && counts.some(v => w.ref === `refs/tags/${v}`)))
   if (!called) return [`Our own check does not call ${kind}.yml in a version that counts: ${counts.join(', ')}`]
   if (!surely(await github.file(repository, CI, touched ? sha : 'main'), calls)) return [`Something can skip our own check. In ${CI}, the job that calls ${kind}.yml may hold only "uses", "permissions" and "name"`]
   // The same commit may have run for another target, with another file. Such a run says nothing about main.
@@ -248,10 +243,9 @@ export function isCopy(ours: string | undefined, copy: string | undefined): bool
 /** An app for practice has a name of its own that begins with practice-, and it stands in our list. A repository that is only called like one is none. */
 export const isPractice = (change: Change, company: Company, cell?: Cell): boolean => (cell ? company.apps.get(cell.app) : [...company.apps.values()].find(a => a.repository === change.repository))?.app.startsWith('practice-') === true
 
-/** `called`: the name of the repository, as this text says it. */
-function describe(request: Omit<Request, 'sheet'>, pull: Pull | undefined, listed: any[], company: Company, called = request.repository): Sheet {
-  const { change, cell } = request, team = ownerOf(change, company), facts: Fact[] = []
-  let heading = `Read a change in ${called}`, changes: string[] = []
+function describe(request: Omit<Request, 'sheet'>, pull: Pull | undefined, listed: any[], company: Company): Sheet {
+  const { change, cell, repository } = request, team = ownerOf(change, company), facts: Fact[] = []
+  let heading = `Read a change in ${repository}`, changes: string[] = []
   if (cell) {
     const first = !cell.before, where = cell.environment === 'production' ? 'live' : `into ${cell.environment}`
     heading = change.goesBack ? `Take ${cell.app} back to ${cell.version}` : change.pause ? `${change.pause === 'stops' ? 'Stop' : 'Start'} ${cell.app} in ${cell.environment}${change.pause === 'stops' ? '' : ' again'}` : first ? `Put ${cell.app} ${where} for the first time` : `Put ${cell.app} ${cell.version} ${where}`
@@ -259,15 +253,15 @@ function describe(request: Omit<Request, 'sheet'>, pull: Pull | undefined, liste
     changes = valuesOf(change.files[0]!, ['version', 'image', 'record'])
   } else {
     const seen = change.files.filter(f => f.before !== undefined || f.after !== undefined).map(f => ({ path: f.path, lines: valuesOf(f) }))
-    const partners = request.repository === 'security-guardrails' ? change.files.map(partnerFile).filter(p => p !== undefined) : []
+    const partners = repository === 'security-guardrails' ? change.files.map(partnerFile).filter(p => p !== undefined) : []
     changes = [...partners.flatMap(p => p.says), ...seen.flatMap(f => f.lines.map(line => seen.length > 1 || f.path !== 'app.yaml' ? `${f.path}: ${line}` : line))]
     // Where only a comment is another one, no value changes. The file is named all the same.
     const others = listed.filter(f => !seen.some(s => s.path === f.filename && s.lines.length)), shown = others.slice(0, 30)
     changes.push(...shown.map(f => `${f.filename} (${f.status === 'added' ? 'new, ' : f.status === 'removed' ? 'gone, ' : f.status === 'renamed' ? `was ${f.previous_filename}, ` : ''}${f.status === 'removed' ? '' : `${f.additions} ${f.additions === 1 ? 'line' : 'lines'}`}${f.status === 'added' || f.status === 'removed' ? '' : ` in, ${f.deletions} out`})`.replace(', )', ')')))
     if (others.length > shown.length) changes.push(`${others.length - shown.length} more ${others.length - shown.length === 1 ? 'file' : 'files'}. All of them together: ${createHash('sha256').update(JSON.stringify(others.map(f => [f.filename, f.sha]))).digest('hex').slice(0, 16)}`)
     const size = (pull?.labels ?? []).map(l => l.name).filter(n => ['patch', 'minor', 'major'].includes(n)).join(', ')
-    facts.push({ label: 'Repository', value: `${called}, team ${team || 'nobody'}` }, ...partners.map(p => ({ label: 'Partner', value: p.partner })), ...(size ? [{ label: 'Size', value: size }] : []))
+    facts.push({ label: 'Repository', value: `${repository}, team ${team || 'nobody'}` }, ...partners.map(p => ({ label: 'Partner', value: p.partner })), ...(size ? [{ label: 'Size', value: size }] : []))
   }
-  facts.push({ label: 'Who', value: wrote(change, company) }, ...(pull ? [{ label: 'Pull request', value: `${called}/${request.number} into ${pull.base.ref}` }] : []), { label: 'Commit', value: request.head })
+  facts.push({ label: 'Who', value: wrote(change, company) }, ...(pull ? [{ label: 'Pull request', value: `${repository}/${request.number} into ${pull.base.ref}` }] : []), { label: 'Commit', value: request.head })
   return makeSheet(heading, facts, changes)
 }

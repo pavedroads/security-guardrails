@@ -15,10 +15,6 @@ export const TEAMS = {
 } as const
 export const teamText = (name: keyof typeof TEAMS, change: (members: string) => string = m => m, invented = true, buddy: string = TEAMS[name][0]): string => team(name, buddy, change(TEAMS[name][1]), invented)
 export const REPOSITORIES = `.github: platform\ncompany-handbook: platform\ncompany-org: security\ncompany-specs: platform\nplatform-agents: platform\nplatform-archetypes: platform\nplatform-cli: platform\nplatform-clusters: platform\nplatform-deployments: platform\nplatform-images: platform\nplatform-workflows: platform\nproduct-api-ledger: settlement\nproduct-api-payments: checkout\nproduct-api-payouts: settlement\nproduct-api-refunds: checkout\nproduct-web-merchant-app: merchants\nsecurity-guardrails: security\nsecurity-scanning: security\nsecurity-scanning-results: security\nteam-checkout: checkout\nteam-platform: platform\n`
-/** What the repository of an app was called before: the name in the middle, and its first one. These names go when nothing in production was signed under them any more. */
-export const older = (repository: string): [string, string] => [repository.replace(/^product-/, 'app-'), repository.replace(/^product-[a-z]+-/, '')]
-/** The same list with the first name of each app. Only for the tests in which a repository gets its name of today. */
-export const OLDER = REPOSITORIES.replaceAll(/product-(?:api|web)-/g, '')
 
 export function files(more: Record<string, string> = {}): Map<string, string> {
   return new Map(Object.entries({

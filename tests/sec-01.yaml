@@ -1,7 +1,6 @@
 rule: SEC-01
 cases:
   - {what: An image that our shared build made from main, given: {signedBy: app.yml@v1.3.0, repository: product-api-refunds, branch: main, app: refunds}, answer: passes}
-  - {what: An image from before the repository got its new name, given: {signedBy: app.yml@v1.0.0, repository: refunds, branch: main, app: refunds}, answer: passes}
   - {what: An image that a stranger built and signed with their own workflow, given: {signedBy: a workflow of somebody else, repository: product-api-refunds, branch: main, app: refunds}, answer: refused, says: This image does not carry our signature.}
   - {what: An image that nobody signed, given: {signedBy: nobody, app: refunds}, answer: refused, says: This image does not carry our signature.}
   - {what: A version of the shared build that is not on our list, given: {signedBy: app.yml@v0.9.9, repository: product-api-refunds, branch: main, app: refunds}, answer: refused, says: Security has not added this version of the shared build.}

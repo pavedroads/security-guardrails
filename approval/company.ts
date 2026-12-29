@@ -1,11 +1,11 @@
 // Who is who, from the files on main of `company-org`. No network in here.
-import { appOf, namesOf, sharedFileOf } from '@pavedroads/company-specs/words'
+import { appOf, sharedFileOf } from '@pavedroads/company-specs/words'
 import { parse } from 'yaml'
 import { full } from './words.ts'
 
 export type Member = { name: string, role: string, away: boolean, until?: string, playedBy?: string }
 export type Team = { name: string, lead?: string, buddy?: string, invented: boolean, members: Member[] }
-/** An app has one name for good, and lives in a repository that has another one. */
+/** An app has one name for good, and lives in a repository that has another one, for good too. */
 export type App = { app: string, repository: string, team: string }
 export type Company = {
   teams: Map<string, Team>
@@ -34,13 +34,12 @@ function wasOurs(name: string, was: string): boolean {
   return front + was === name || (was.startsWith(front) && sharedFileOf(was) === 'app.yml')
 }
 
-/** What nobody can follow in the list of repositories: one app in two places, or a name before that belongs to something else. With such a line somebody could take the images of another app. */
+/** What nobody can follow in the list of repositories: one app in two places, or a line that says with `was` a name which this repository never had. The repository of an app never says `was`, because it keeps its name for good. With such a line somebody could take the images of another app. */
 export function wrongApps(text: string | undefined): string[] {
   const out: string[] = [], places = new Map<string, string>()
   for (const [name, line] of once(text ? parse(text) : {})) {
-    const app = appOf(name), had = places.get(app ?? ''), was = typeof line?.was === 'string' ? small(line.was) : undefined, all = namesOf(name)
-    const fits = was !== undefined && (app ? all.indexOf(was) > all.indexOf(name) : wasOurs(name, was))
-    if (line?.was !== undefined && !fits) out.push(`${name} can't say that it was ${plainly(line.was)} before. Only an older name of the same repository may stand there`)
+    const app = appOf(name), had = places.get(app ?? ''), was = line?.was
+    if (was !== undefined && !(typeof was === 'string' && wasOurs(name, small(was)))) out.push(`${name} can't say that it was ${plainly(was)} before. ${app ? 'The repository of an app keeps its name for good' : 'Only an older name of the same repository may stand there'}`)
     if (had) out.push(`The app ${app} would live in two repositories, ${had} and ${name}`)
     if (app) places.set(app, name)
   }
@@ -112,16 +111,13 @@ export function readCompany(files: Map<string, string>, now = new Date()): Compa
 }
 
 type Apps = Pick<Company, 'apps'>
-/** The app that somebody means, by its name, by the repository it lives in, or by an older name of that one. */
-export const appNamed = ({ apps }: Apps, name: string): App | undefined => apps.get(name) ?? [...apps.values()].find(a => namesOf(a.repository).includes(name))
-/** What a repository can be called on GitHub right now, the likeliest name first. Its new name stands in our list about a minute before GitHub has it. */
-export const onGitHub = (c: Apps, repository: string): string[] => { const app = appNamed(c, repository); return app ? namesOf(app.repository) : [repository] }
-/** What GitHub lists, by the names in our list. A repository that is called like an app, and is not where that app lives, belongs to nobody we know. It is left out, so nothing gets our check there.
+/** The app that somebody means, by its name or by the repository it lives in. */
+export const appNamed = ({ apps }: Apps, name: string): App | undefined => apps.get(name) ?? [...apps.values()].find(a => a.repository === name)
+/** Which of the repositories on GitHub are ours. One that is called like an app, and is not where that app lives, belongs to nobody we know. It is left out, so nothing gets our check there.
  *  The same for two that are called like one app which our list does not have: we write both down under one name, so a yes for one could count for the other. */
-export const asWeCallThem = ({ apps }: Apps, there: string[]): string[] => there.flatMap(name => {
+export const oursAmong = ({ apps }: Apps, there: string[]): string[] => there.filter(name => {
   const app = appOf(name), a = apps.get(app ?? '')
-  if (a) return namesOf(a.repository).find(one => there.includes(one)) === name ? [a.repository] : []
-  return app && there.some(other => other !== name && appOf(other) === app) ? [] : [name]
+  return a ? a.repository === name : !app || !there.some(other => other !== name && appOf(other) === app)
 })
 
 /** Which accounts in our list is this one of GitHub? Its number says it. The name can go to somebody else, and then GitHub shows a stranger under the name of one of us.

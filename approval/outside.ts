@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
 import { isRobot } from '@pavedroads/company-specs/words'
 import { parse } from 'yaml'
-import { type Company, isInvented, onGitHub, readCompany } from './company.ts'
+import { type Company, isInvented, readCompany } from './company.ts'
 import { ask, type OpenLook } from './counter.ts'
 import { flat, quiet } from './desk.ts'
 import { byHand } from './from-outside.ts'
@@ -66,8 +66,7 @@ export class Outside {
   }
 
   async run(): Promise<Trouble[]> {
-    const company = await this.company(), all: Trouble[] = [], { log, github } = this.#o
-    if (company) github.names = repository => onGitHub(company, repository)
+    const company = await this.company(), all: Trouble[] = [], { log } = this.#o
     const unseen = new Set<string>()
     this.#blind = new Set()
     const parts: { what: string, word: string, look: () => Promise<Trouble[]> }[] = [

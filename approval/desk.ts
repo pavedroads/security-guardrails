@@ -1,15 +1,15 @@
 // The desk: it looks at the open pull requests, asks the judge, and sets the check `approval`. After a yes come the permit, the check and the letter to Pave, in this order.
-import { isRobot, namesOf } from '@pavedroads/company-specs/words'
+import { isRobot } from '@pavedroads/company-specs/words'
 import type { Around, World } from './world.ts'
 import type { GitHub, Rights } from './github.ts'
 import { type Verdict, isRehearsal, judge, mayNot } from './judge.ts'
 import { type Answer, type Earlier, type Keep, kept } from './keep.ts'
 import { askRequest } from './asks.ts'
-import { type Cell, type Request, type Pull, digestsOf, isPractice, readCommit, readRequest, recordIn, sheetsOf } from './requests.ts'
+import { type Cell, type Request, type Pull, isPractice, readCommit, readRequest, recordIn } from './requests.ts'
 import { toOutside } from './app-file.ts'
 import { newSince, plain } from './sheet.ts'
 import { checkOf } from './table.ts'
-import { type App, appNamed, asWeCallThem, type Company, shortName, speaksFor } from './company.ts'
+import { type App, appNamed, type Company, oursAmong, shortName, speaksFor } from './company.ts'
 import { list } from './words.ts'
 
 /** `again`: whose yes was for something else, so they are asked again. */
@@ -38,9 +38,9 @@ async function each<T>(all: T[], look: (one: T) => Promise<void>): Promise<void>
 
 export class Desk {
   readonly #o: Options
-  /** By the name that stands in our memory (`kept`), so a request stays the same one when its repository gets another name. */
+  /** By the name that stands in our memory (`kept`). */
   readonly open = new Map<string, Seen>()
-  /** Our repositories, as GitHub calls them, each with its number there. */
+  /** What GitHub lists, each with its number there. */
   #there: { name: string, id: number }[] = []
   #listed = 0
   /** Requests that have every yes and no signature of ours yet, and why, in a sentence. */
@@ -67,26 +67,26 @@ export class Desk {
     }
   }
 
-  /** Our repositories, by the names in our own list. GitHub is asked once a minute. `had`: what it said last is new enough. */
+  /** Our repositories. GitHub is asked once a minute. `had`: what it said last is new enough. */
   async repositories(had = false): Promise<string[]> {
     if (!this.#there.length || (!had && Date.now() - this.#listed >= 60_000)) {
       const all = await this.#o.github.everyRepository(), there = all.filter(r => !r.archived && !r.disabled && r.default_branch === 'main' && !['security-scanning-results'].includes(r.name)).map(({ name, id }) => ({ name, id }))
-      // A name that we have not seen: its line came into company-org just before it, and we may have read company-org before that.
+      // A new app: its line came into company-org just before its repository, and we may have read company-org before that.
       if (there.some(({ name }) => !this.#there.some(had => had.name === name))) this.#o.around.again()
       this.#there = there
       this.#listed = Date.now()
     }
-    return asWeCallThem((await this.#o.around.now()).company, this.#there.map(r => r.name))
+    return oursAmong((await this.#o.around.now()).company, this.#there.map(r => r.name))
   }
-  /** The repositories that GitHub has under a name of this app, the newest name first. One is as it should be. A name can be given away, a number never. */
-  async numbers(app: App): Promise<{ name: string, number: string }[]> { await this.repositories(); return namesOf(app.repository).flatMap(name => this.#there.filter(r => r.name === name).map(r => ({ name, number: String(r.id) }))) }
-  /** The repository that somebody means, also by its old name or by the name of its app. Undefined: we have none like that. */
+  /** GitHub's number of the repository of this app. A name can be given away, a number never. Undefined: GitHub does not show it right now. */
+  async numberOf(app: App): Promise<string | undefined> { await this.repositories(); const there = this.#there.find(r => r.name === app.repository); return there && String(there.id) }
+  /** The repository that somebody means, also by the name of its app. Undefined: we have none like that. */
   async #where(name: string): Promise<string | undefined> {
     const all = await this.repositories(), repository = appNamed((await this.#o.around.now()).company, name)?.repository ?? name
     return all.includes(repository) ? repository : undefined
   }
-  /** An app of ours, and nothing on GitHub has this name of its repository right now. It may be a name that came into company-org some seconds ago, and we have not read it yet. */
-  async away(name: string): Promise<boolean> { return (await this.#o.around.now()).company.apps.has(kept(name)) && await this.#where(name) === undefined }
+  /** An app of ours, and GitHub does not show its repository right now. That of a new app comes about a minute after its line in company-org. */
+  async away(name: string): Promise<boolean> { return await this.#where(name) === undefined && appNamed((await this.#o.around.now()).company, name) !== undefined }
 
   /** The open ones of one repository that get our check. The same commit twice: the first pull request counts. */
   async #list(repository: string): Promise<Pull[]> {
@@ -141,12 +141,12 @@ export class Desk {
   }
 
   judged(request: Request, world: World, proofs: Proof[]): Seen {
-    const answers = this.#o.keep.answers(request.id, ...digestsOf(request))
+    const answers = this.#o.keep.answers(request.id, request.sheet.digest)
     const verdict = judge(request.change, world.company, this.facts(world, answers, request))
     const no = answers.filter(a => a.answer === 'no')
     // What was let in once stays let in, for exactly this commit: the merge may take a minute.
     const unsigned = verdict.state === 'passes' ? this.#unsigned.get(`${request.id} ${request.sheet.digest}`) : undefined
-    const again = verdict.needs.some(n => n.by.length < n.count) ? this.#o.keep.earlier(request.id, ...digestsOf(request)).filter(e => !e.taken) : []
+    const again = verdict.needs.some(n => n.by.length < n.count) ? this.#o.keep.earlier(request.id, request.sheet.digest).filter(e => !e.taken) : []
     const seen: Seen = {
       request, verdict, answers, world, proofs, at: Date.now(), state: no.length ? 'no' : unsigned ? 'waits' : verdict.state, again,
       title: no.length ? `${list(no.map(a => shortName(world.company, a.account)), 'and')} said no: ${no.at(-1)!.reason}` : unsigned ?? `${again.length ? `It has changed since ${list(again.map(e => shortName(world.company, e.account)), 'and')} said yes. ` : ''}${verdict.title}`,
@@ -261,7 +261,7 @@ export class Desk {
   }
 
   #summary({ request, verdict, proofs, again, world }: Seen): string {
-    const fresh = (e: Earlier): string => { const { now, gone } = newSince(e.text, ...sheetsOf(request)), all = [...now, ...gone.map(l => `gone: ${l}`)]; return `New since ${shortName(world.company, e.account)} said yes: ${all.length ? `${all.slice(0, 5).join('; ')}${all.length > 5 ? `; and ${all.length - 5} more` : ''}` : 'the commit. What this page names is the same'}` }
+    const fresh = (e: Earlier): string => { const { now, gone } = newSince(e.text, request.sheet), all = [...now, ...gone.map(l => `gone: ${l}`)]; return `New since ${shortName(world.company, e.account)} said yes: ${all.length ? `${all.slice(0, 5).join('; ')}${all.length > 5 ? `; and ${all.length - 5} more` : ''}` : 'the commit. What this page names is the same'}` }
     const lines = [...again.map(fresh), ...proofs.map(p => p.holds || p.missing ? p.says : `${p.what}: ${p.says}`), ...verdict.needs.map(n => `${n.count > 1 ? `${n.count} people` : 'One person'} ${n.id.startsWith('line') || n.id === 'security' || n.id === 'guard' ? 'who did not write it ' : ''}${n.by.length >= n.count ? 'said yes' : 'still to say yes'}`),
       ...(verdict.state === 'passes' && verdict.note === 'no second person' && !verdict.needs.length ? ['One real person builds this alone so far. What they write in our own repositories needs no passkey meanwhile, and a release still does'] : [])]
     return [`The yes is given on [our own page](${this.#o.address}/requests/${request.id}), with a passkey. "Approve" here on GitHub counts as a comment.`, '', ...lines.map(l => `- ${quiet(l)}`)].join('\n')

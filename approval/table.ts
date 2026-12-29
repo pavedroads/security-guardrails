@@ -82,19 +82,17 @@ function appFile(file: File): string[] {
 /** `product-api-refunds: checkout` says the same as `product-api-refunds: {team: checkout}`. */
 const whole = (line: any): Record<string, any> => typeof line === 'object' && line ? line : { team: line }
 const teamOf = (line: any): string => String(whole(line).team).toLowerCase()
-/** The line of an app, also under another name of its repository, and any other line by its own name. */
-const lineOf = (list: Record<string, any>, name: string): [string, any] | undefined => Object.entries(list).find(([n]) => n === name) ?? Object.entries(list).find(([n]) => appOf(name) !== undefined && appOf(n) === appOf(name))
 
 function repositories(file: File, change: Change, company: Company): string[] {
   if (change.ends) return ['nobody']
   const before = named(file.before), after = named(file.after), lines = changed(before, after), [name] = lines as [string]
-  // A new app: one line more, with its team and nothing else. When another app has or had its name, `wrongNames` stops it.
+  // A new app: one line more, with its team and nothing else. When its name is taken, `wrongNames` stops it.
   if (change.byPave && change.files.length === 1 && lines.length === 1 && appOf(name) && !(name in before) && Object.keys(whole(after[name])).join() === 'team' && company.teams.has(teamOf(after[name]))) return ['nobody']
   if (!lines.length) return ['security']                                  // a comment, or another order
   return lines.flatMap(n => {
-    // An app that changes hands needs an approver of each team, also when its repository gets another name on the same day.
-    const [, was] = lineOf(before, n) ?? [], is = after[n], hands = was !== undefined && is !== undefined && teamOf(was) !== teamOf(is) ? [`each:${teamOf(was)},${teamOf(is)}`] : []
-    return hands.length && n in before && changed(whole(was), whole(is)).join() === 'team' ? hands : [...hands, 'security']
+    // An app that changes hands needs an approver of each team.
+    const was = before[n], is = after[n], hands = Object.hasOwn(before, n) && Object.hasOwn(after, n) && teamOf(was) !== teamOf(is) ? [`each:${teamOf(was)},${teamOf(is)}`] : []
+    return hands.length && changed(whole(was), whole(is)).join() === 'team' ? hands : [...hands, 'security']
   })
 }
 
@@ -154,15 +152,11 @@ function agent(file: File): string[] {
 /** Two lines for one name: programs would read one of them, and people the other. Nothing like that goes in. */
 export const saidTwice = (change: Change): string[] => change.repository !== 'company-org' ? [] : change.files.flatMap(f => [...twiceIn(f.path, f.after).map(name => `${f.path} names ${name} twice`), ...(f.path === 'repositories.yaml' ? wrongNames(f) : [])])
 
-/** What nobody can agree to in the list of repositories. The line of an app never goes, or somebody could take its name. Its repository gets another name only when the front changes, never the type or the app, and then the line says how it was called until that day. */
+/** What nobody can agree to in the list of repositories. The line of an app never goes, or somebody could take its name.
+ *  Two people who each bring a line in the same minute leave two for one app. Whoever takes the wrong one out again gets through, because the other one stays. */
 function wrongNames(file: File): string[] {
   try {
-    const before = named(file.before), after = named(file.after)
-    return [...wrongApps(file.after), ...Object.entries(before).filter(([name]) => appOf(name)).flatMap(([name]) => {
-      const [now, is] = lineOf(after, name) ?? []
-      if (now === undefined) return [`The line of ${name} has to stay, also when the app has ended. Its name is never given again`]
-      // A line that stood there before is no new name. Two people who each bring one in the same minute leave two for one app, and whoever takes the wrong one out again has to get through.
-      return now !== name && !(now in before) && whole(is).was !== name ? [`${now} has to say that it was ${name} before`] : []
-    })]
+    const after = named(file.after), apps = Object.keys(named(file.before)).filter(appOf), stay = new Set(apps.filter(name => name in after).map(appOf))
+    return [...wrongApps(file.after), ...apps.filter(name => !stay.has(appOf(name))).map(name => `The line of ${name} has to stay, also when the app has ended. Its name is never given again`)]
   } catch { return [] }                                                   // a list that can't be read is a trouble of its own
 }

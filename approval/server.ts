@@ -17,13 +17,12 @@ import { Passkeys, Refused } from './passkeys.ts'
 import { production } from './production.ts'
 import { proofChecker } from './proofs.ts'
 import { Registry } from './registry.ts'
-import { digestsOf, sheetsOf } from './requests.ts'
 import { StandInKey } from './stand-in-key.ts'
 import { openBao } from './statement.ts'
 import { plain } from './sheet.ts'
 import { pageHeaders, Visitors } from './visitors.ts'
 import { list } from './words.ts'
-import { Around, companyOrgWaits } from './world.ts'
+import { Around } from './world.ts'
 
 export type Settings = {
   organisation: string, app: number, address: string, issuer: string, listen: string, api: string, site?: string, store: string, keyService: string
@@ -31,7 +30,6 @@ export type Settings = {
 }
 class Stop extends Error { readonly status: number; constructor(status: number, say: string) { super(say); this.status = status } }
 const LATER = 'We can\'t look at this right now. It is not you, and nothing is lost. Try again in a minute.', NOT_OURS = 'This did not come from our own page.'
-const MINUTE = 'That happens for about a minute while it gets another name'
 /** Something that we can't show. `last`: it may still come, so the page looks again by itself. After two minutes it says this. `links`: where more of it stands. */
 class NotHere extends Stop { readonly title: string; readonly last?: string; readonly links: Link[]; constructor(title: string, say: string, last?: string, links: Link[] = []) { super(404, say); this.title = title; this.links = links; if (last) this.last = last } }
 const OVER: Record<string, string> = { done: 'is done', refused: 'was refused', 'taken-back': 'was taken back', failed: 'ended without a result' }
@@ -191,10 +189,9 @@ export class Approval {
   async #seen(path: string): Promise<Seen> {
     try { return await this.#find(path) } catch (error) {
       if (!(error instanceof Said) || error.status !== 422) throw error
-      // GitHub gives no token for a name that it does not have. The repository got another one, and we read company-org some seconds before that. So the page asks again, and we read company-org again too.
+      // GitHub gives no token for a name that it does not have. One of our own repositories got another one, and GitHub's list, which we read once a minute, is from before that.
       console.error(`${path}: ${error.message}`)
-      this.around.again()
-      throw new NotHere('Not here yet', `GitHub does not know one of our repositories by its name right now. ${companyOrgWaits(await this.around.now()) ?? MINUTE}.`, LATER)
+      throw new NotHere('Not here yet', 'GitHub does not know one of our repositories by its name right now. That happens for about a minute while it gets another name.', LATER)
     }
   }
   async #find(path: string): Promise<Seen> {
@@ -205,7 +202,7 @@ export class Approval {
     const seen = known?.request.ask ? await this.desk.ask(known.request.ask) : known ? await this.desk.one(known.request.repository, known.request.number) : two?.length === 40 ? await this.desk.afterwards(one, two) : two ? await this.desk.one(one, Number(two)) : undefined
     if (!seen && !two && RECORD.test(one)) return this.#byRecord(one)
     const none = 'No open request has this name. It may be merged or closed already.'
-    if (!seen && await this.desk.away(one)) { this.around.again(); throw new NotHere('Not here yet', `We can't find the repository ${one} right now. ${companyOrgWaits(await this.around.now()) ?? MINUTE}.`, none) }
+    if (!seen && await this.desk.away(one)) throw new NotHere('Not here yet', `We can't find the repository ${one} right now. That of a new app is there after about a minute.`, none)
     if (!seen) throw new NotHere('Nothing here', none)
     return seen
   }
@@ -243,7 +240,7 @@ export class Approval {
     if (hurry) return hurry
     const seen = await this.#seen(path).catch(error => this.#over(path, me, error))
     if (typeof seen === 'string') return seen
-    const before = this.keep.earlier(seen.request.id, ...digestsOf(seen.request)).find(e => e.account === me), refusal = this.desk.mayNot(seen, me, standIn), keys = this.passkeys.keysOf(me, true)
+    const before = this.keep.earlier(seen.request.id, seen.request.sheet.digest).find(e => e.account === me), refusal = this.desk.mayNot(seen, me, standIn), keys = this.passkeys.keysOf(me, true)
     return requestPage(seen, { me, ...(keys.some(k => k.confirmed) ? {} : { noKey: keys.length ? 'waits' : 'none' }), mayNo: this.desk.maySayNo(seen, me, standIn), waitsForPave: false, ...(refusal ? { refusal } : {}), ...(before ? { before } : {}) })
   }
 
@@ -286,28 +283,27 @@ export class Approval {
     if (hurried) return hurried
     const what = /\/(ask|yes|no)$/.exec(path)?.[1]
     if (!what) throw new Stop(404, 'There is nothing here to answer.')
-    const seen = await this.#seen(path), { request } = seen, standIn = this.passkeys.keysOf(me, true).some(k => k.stand_in === 1)
-    // Whoever opened the page before the repository got its new name reads the text with the old one. It is the same request, and what they have read is what counts.
-    const changed = 'This has changed since you opened it. Look again.', read = sheetsOf(request).find(s => s.digest === said.digest)
+    const seen = await this.#seen(path), { request } = seen, { sheet } = request, standIn = this.passkeys.keysOf(me, true).some(k => k.stand_in === 1)
+    const changed = 'This has changed since you opened it. Look again.'
     if (what === 'no') {
-      if (!read) throw new Stop(409, changed)
+      if (said.digest !== sheet.digest) throw new Stop(409, changed)
       if (!this.desk.maySayNo(seen, me, standIn)) throw new Stop(403, this.desk.mayNot(seen, me, standIn) ?? 'No. You are not one of those we ask.')
       const reason = plain(String(said.reason ?? '').trim(), 300)
       if (reason.length < 3) throw new Stop(400, 'Say in a few words why. They need it to go on.')
-      this.keep.answered({ request: request.id, digest: read.digest, head: request.head, account: me, standIn, answer: 'no', reason }, read.text, {})
+      this.keep.answered({ request: request.id, digest: sheet.digest, head: request.head, account: me, standIn, answer: 'no', reason }, sheet.text, {})
       await this.#settle(request)
       return { say: 'You said no. They read your reason on their pull request.' }
     }
     const refusal = this.desk.mayNot(seen, me, standIn)
     if (what === 'ask') {
-      if (!read) throw new Stop(409, changed)
+      if (said.digest !== sheet.digest) throw new Stop(409, changed)
       if (refusal) throw new Stop(403, refusal)
-      return this.passkeys.askYes(me, read.text)
+      return this.passkeys.askYes(me, sheet.text)
     }
-    const yes = await this.passkeys.yes(me, said), signed = sheetsOf(request).find(s => s.text === yes.what)
-    if (!signed) throw new Stop(409, changed)
+    const yes = await this.passkeys.yes(me, said)
+    if (yes.what !== sheet.text) throw new Stop(409, changed)
     if (refusal) throw new Stop(403, refusal)
-    this.keep.answered({ request: request.id, digest: signed.digest, head: request.head, account: me, standIn: yes.standIn, answer: 'yes', reason: '' }, yes.what, yes.proof)
+    this.keep.answered({ request: request.id, digest: sheet.digest, head: request.head, account: me, standIn: yes.standIn, answer: 'yes', reason: '' }, yes.what, yes.proof)
     const now = await this.#settle(request)
     return { say: now?.state !== 'passes' ? `Your yes is kept. ${now?.title ?? ''}`.trim() : byHand(request) ? 'Yes. Now it can be merged on GitHub. Nobody does that by itself.' : 'Yes. It goes on now, and you can close this page.' }
   }
@@ -325,7 +321,7 @@ export class Approval {
   }
 }
 
-/** Addresses with the name that a repository had before, or with the name of its app, stand in mails, issues and bookmarks. They lead on to the one of today. */
+/** An address with the name of an app leads on to the repository of that app. Some of them stand in mails, issues and bookmarks. */
 function newAddress(company: Company, path: string): string | undefined {
   const [, name = '', rest] = /^\/requests\/([a-z0-9-]+)\/(\d+|[0-9a-f]{40})$/.exec(path) ?? [], app = rest ? appNamed(company, name) : undefined
   return app && app.repository !== name ? `/requests/${app.repository}/${rest}` : undefined
@@ -345,7 +341,7 @@ if (import.meta.main) {
   const check = proofChecker({ trust: new URL('trusted_root.json', here).pathname, gh: '/opt/gh/bin/gh' })
   const approval = new Approval(settings, {
     github, seed: readFileSync(`${settings.secrets}/stand-in.seed`, 'utf8').trim(), pave: openPave(settings.api, signCall(keys)),
-    production: a => production({ github, numbers: app => a.desk.numbers(app), keep: a.keep, address: settings.address, store, key: inTime(openBao(settings.keyService, 'permit', keys.token), github.clock), check, organisation: settings.organisation, app: settings.app, ...(settings.lookTool ? { lookTool: settings.lookTool } : {}) }),
+    production: a => production({ github, numberOf: app => a.desk.numberOf(app), keep: a.keep, address: settings.address, store, key: inTime(openBao(settings.keyService, 'permit', keys.token), github.clock), check, organisation: settings.organisation, app: settings.app, ...(settings.lookTool ? { lookTool: settings.lookTool } : {}) }),
   })
   await approval.listen()
   console.log(`The approval service listens on ${settings.listen}`)

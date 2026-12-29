@@ -135,20 +135,23 @@ Whoever asks for a right SHALL need the yes of somebody else who may give it. A 
 - **AND** Settlement hears of it
 
 ### Requirement: Nobody takes the name of an app
-An app has one name for good, and only `company-org/repositories.yaml` says which repository is its own. A new line of Pave SHALL pass without a yes when no app has or had that name. A line that gets a new name, or says or no longer says what it was called before (`was`), SHALL need one person from Security. A new name SHALL say the one before, and keep the type and the app. No yes SHALL let in a line that takes the name or the history of another app, and none SHALL let the line of an app go.
+An app and its repository keep their names for good, and only `company-org/repositories.yaml` says which belongs to which. A new line of Pave SHALL pass without a yes when no app has or had that name. No yes SHALL let in a second line for one app, and none SHALL let the line of an app go. `was`, the name before, SHALL stand only in the line of a repository of our own. One that comes or goes there SHALL need one person from Security.
 
 #### Scenario: A new app needs no yes
 - **WHEN** Pave brings the line `product-api-loyalty: merchants`, and no app is or was called `loyalty`
 - **THEN** it passes, and nobody is asked
 
-#### Scenario: A repository gets its new name
-- **WHEN** the line of `refunds` gives its repository another name and says with `was` how it was called until then, by hand or by Pave
+#### Scenario: One of our own gets a new name
+- **WHEN** a repository of our own gets another name in the list, and its line says with `was` how it was called until then, by hand or by Pave
 - **THEN** one person from Security is asked
-- **AND** when `was` goes with the next change, every image and every yes from before counts on
+
+#### Scenario: Another name for the repository of an app
+- **WHEN** somebody makes `product-web-payouts` out of the line `product-api-payouts`
+- **THEN** nobody can agree to it, because the line of an app stays
 
 #### Scenario: A line that wants the history of another app
-- **WHEN** somebody brings the line `product-api-evil: {team: merchants, was: payments}`
-- **THEN** nobody can agree to it, because the images and the history of `payments` would then count for `evil`
+- **WHEN** somebody brings the line `product-api-evil: {team: merchants, was: product-api-payments}`
+- **THEN** nobody can agree to it, because the repository of an app keeps its name for good
 
 #### Scenario: Two lines for one app
 - **WHEN** two changes come into `company-org` in the same moment, one with `product-api-loyalty` and one with `product-web-loyalty`
@@ -163,24 +166,22 @@ An app for practice SHALL have a name of its own that begins with `practice-`, a
 - **WHEN** somebody opens a pull request there
 - **THEN** somebody else has to read it, as everywhere
 
-### Requirement: An app keeps its yeses when its repository gets another name
-What the approval service writes down SHALL stand under the name of the app. When its repository gets another name, every yes, every no and every commit that came through here SHALL count on, and nobody SHALL be asked twice. An address with the old name SHALL lead on to the new one. A touch for the text with the old name SHALL count for the same commit, and for nothing else.
+### Requirement: The name of an app leads to its repository
+What the approval service writes down about an app SHALL stand under the name of the app. An address with that name SHALL lead on to the repository. While GitHub does not show the repository of an app that stands in `company-org`, its page SHALL say so and look again by itself. A repository that is only called like an app SHALL get no check of ours.
 
-#### Scenario: A yes from before the new name
-- **GIVEN** Sofia said yes to Leila's pull request for `refunds`, and it is not merged yet
-- **WHEN** the repository of `refunds` gets another name
-- **THEN** `approval` still passes, and nobody is asked again
+#### Scenario: An address with the name of the app
+- **WHEN** Sofia opens `/requests/refunds/12`
+- **THEN** the page of number 12 in `product-api-refunds` opens
 
-#### Scenario: A page that was open while the name changed
-- **GIVEN** Sofia reads a change, on a page that names the repository as it is called at that moment
-- **WHEN** the repository gets another name, and Sofia touches their key after that
-- **THEN** the yes counts for this change
+#### Scenario: A new app in its first minute
+- **GIVEN** Merchants makes `loyalty`, and its line came into `company-org` some seconds ago
+- **WHEN** somebody opens the page of a change there, and GitHub does not have the repository yet
+- **THEN** the page says that it is not here yet, and shows the change about a minute later
 
-#### Scenario: In the minute in between
-- **WHEN** `company-org` says the new name already and GitHub does not have it yet, or the other way round
-- **THEN** no check says no, no alarm rings, and no yes is lost
-- **AND** the page says at most that the change is not here yet, and looks again by itself
-- **AND** when the new name came into `company-org` past us, it says that Security has to look at that first
+#### Scenario: A repository that is only called like an app
+- **GIVEN** `company-org` says `product-api-refunds`
+- **WHEN** somebody makes a repository `refunds` or `product-web-refunds`, and opens a pull request there
+- **THEN** it gets no check of ours, and no yes that somebody gave to the real one
 
 ### Requirement: Only what came through here counts
 The files on `main` of `company-org` and `security-guardrails` SHALL decide who may say yes, never those in the pull request. A commit there that the approval service did not let in SHALL call Security, and count for nothing until they have said yes to it on the page. One in `platform-deployments` SHALL call Security too. While Security is invented, it SHALL call an owner. Whom it calls SHALL come from the files that count.
@@ -309,23 +310,17 @@ After the yes to production, the approval service SHALL sign a permit (`company-
 - **THEN** it shows the image from the pull request, says that it is not v1.1.0, and signs nothing
 
 ### Requirement: An image belongs to the app whose repository built it
-An image SHALL count for an app only when its build record names the repository of this app, by the name of today or by one that this repository had before, and GitHub's number of the repository is the right one. This holds in development and staging too. No other name SHALL count, also none that looks like it. The page SHALL say which repository the image really came from.
-
-#### Scenario: An image from before the new name
-- **GIVEN** `refunds` v1.1.0 was built when its repository had another name
-- **WHEN** Sofia puts it live
-- **THEN** it goes out, and the page says how the repository was called when it was built
+An image SHALL count for an app only when its build record names the repository of this app, and GitHub's number of the repository is the right one. This holds in development and staging too. No other name SHALL count, also none that looks like it. The page SHALL say which repository the image really came from.
 
 #### Scenario: An image of another repository
 - **GIVEN** somebody who may write in `product-api-payouts` brought an image of theirs to the place where the images of `refunds` lie
 - **WHEN** a request names it for `refunds`, in any environment
 - **THEN** `approval` waits, and says where the images of `refunds` have to come from
 
-#### Scenario: Somebody takes the old name
-- **GIVEN** the repository of `refunds` had another name before, and a thief has an owner's sign-in
-- **WHEN** the thief makes a new repository with that name, and our shared build signs an image from there
+#### Scenario: Somebody else had the name of the repository
+- **GIVEN** a thief had an owner's sign-in for an hour, and made another repository with the name `product-api-refunds`
+- **WHEN** the real one has its name back, and a request names an image that our shared build signed for the other one
 - **THEN** it counts for nothing, because GitHub gives a number to a repository only once
-- **AND** while GitHub has both names, `approval` holds every new image of `refunds` up until Security has looked
 
 ### Requirement: A package needs a permit too
 A package of rules and cluster parts SHALL need a permit too, after the yes of an approver of Platform or Security. While Pave is down, two people SHALL agree to its digest, one of them from Security. One from Security alone SHALL be enough when it only blocks an image or closes a partner.

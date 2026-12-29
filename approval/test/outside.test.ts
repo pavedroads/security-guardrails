@@ -8,17 +8,17 @@ import { nobodyLooks } from '../nobody-looks.ts'
 import { lastSign, Outside } from '../outside.ts'
 import { PAVE, cell } from './begin.ts'
 import { FakeGitHub } from './fake-github.ts'
-import { OLDER, account, files, older, teamText, workFiles } from './people.ts'
+import { account, files, teamText, workFiles } from './people.ts'
 
 const arrive = ['platform', 'nonprod', 'production'].map(cluster => ({ state: 'firing', labels: { alertname: 'FiguresArrive', alarm: 'figures-arrive', cluster }, annotations: { says: '' } }))
 const FAIL = { state: 'firing', activeAt: '2026-12-28T09:58:00.477107104Z', labels: { alertname: 'CallsFail', alarm: 'calls-fail', app: 'refunds', component: 'refunds-api', tier: 'critical', environment: 'production', cluster: 'production' }, annotations: { says: 'refunds-api: calls fail 20 times faster than its goal allows.' } }
 
 /** Everything stands and answers. A test then breaks one thing. */
-async function begin(t: any, org: Record<string, string> = {}, app = 'product-api-refunds') {
+async function begin(t: any, org: Record<string, string> = {}) {
   const github = await new FakeGitHub().start(t), said: string[] = [], down = new Set<string>()
   let now = new Date('2026-12-28T10:00:00Z')                                              // a Monday, with Yuki on call
   const it = { alerts: [...arrive] as any[], late: '', never: false, past: [] as { repository: string, commit: string, moved?: string }[], counts: undefined as string | undefined, looks: [] as OpenLook[], broken: false, mute: false, why: '' }
-  for (const name of ['platform-clusters', 'security-guardrails', app, 'company-org', 'security-scanning']) github.repo(name)
+  for (const name of ['platform-clusters', 'security-guardrails', 'product-api-refunds', 'company-org', 'security-scanning']) github.repo(name)
   github.push('company-org', 'main', 'x', Object.fromEntries(files(org)))
   github.repo('platform-deployments', { 'apps/refunds/production.yaml': cell('production', { components: '{api: {type: api 3.1.0, openTo: {public: [read]}}}' }), 'apps/payouts/production.yaml': cell('production', { app: 'payouts' }) })
   const run = (repository: string, file: string, more = {}) => github.repos.get(repository)!.runs.unshift({ path: `.github/workflows/${file}`, event: 'repository_dispatch', status: 'completed', conclusion: 'success', updated_at: now.toISOString(), ...more })
@@ -193,26 +193,6 @@ describe('The check from outside', () => {
     s.it.alerts.splice(3); s.down.clear()
     await s.minutes(6)
     assert.equal(s.issues('product-api-refunds')[0].state, 'closed')
-  })
-  test('the repository of the app gets another name while an alarm rings: it is the same alarm, and it closes there', async t => {
-    const NEW = 'product-api-refunds', [, OLD] = older(NEW), s = await begin(t, { 'repositories.yaml': OLDER }, OLD), lines = (line: string): void => { s.github.push('company-org', 'main', 'x', { 'repositories.yaml': OLDER.replace(`${OLD}: checkout`, line) }) }
-    s.it.alerts.push(FAIL); await s.minutes(2)
-    lines(`${NEW}: {team: checkout, was: ${OLD}}`); await s.minutes(2)
-    assert.deepEqual([s.issues(OLD).length, s.said.some(x => /422|404/.test(x))], [1, false], 'company-org says it, and GitHub does not have it yet')
-    s.github.rename(OLD, NEW); await s.minutes(3)
-    assert.deepEqual([s.issues(NEW).length, s.issues(NEW)[0].state, s.issues(NEW)[0].said ?? []], [1, 'open', []], 'nobody is called a second time')
-    s.it.alerts.pop(); await s.minutes(7)
-    assert.deepEqual([s.issues(NEW)[0].state, s.issues(NEW)[0].said.length], ['closed', 1])
-    s.it.alerts.push(FAIL); await s.minutes(2)
-    assert.deepEqual([s.issues(NEW).length, s.issues(NEW)[0].state], [1, 'open'], 'when it comes back it is the same issue')
-  })
-  test('an alarm in the minute between the line in company-org and the new name on GitHub opens where the app lives', async t => {
-    const [, OLD] = older('product-api-refunds'), s = await begin(t, { 'repositories.yaml': OLDER.replace(`${OLD}: checkout`, `product-api-refunds: {team: checkout, was: ${OLD}}`) }, OLD)
-    s.it.alerts.push(FAIL); s.it.looks = [{ record: 'R-1094', app: 'refunds', since: '2026-12-28T10:00:00Z', until: '2026-12-28T11:00:00Z' }]; s.down.add('refunds.production')
-    await s.minutes(3)
-    assert.deepEqual(s.issues(OLD).map((i: any) => i.title).sort(), ['Alarm: refunds-api: calls fail 20 times faster than its goal allows', 'Somebody may look into refunds in production until 11:00 UTC on 28 December'])
-    s.github.rename(OLD, 'product-api-refunds'); s.forget(); await s.minutes(2)
-    assert.equal(s.issues('product-api-refunds').length, 2, 'a machine that has forgotten them finds them under the new name')
   })
   test('a cluster without figures ends no alarm, and a part that can not look keeps only its own alarms', async t => {
     const s = await begin(t)

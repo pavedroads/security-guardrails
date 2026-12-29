@@ -1,7 +1,7 @@
 // A small GitHub for tests: repositories, branches, commits as whole trees, pull requests, runs, checks and issues. It answers what the approval service asks, and nothing else.
 import { createHash } from 'node:crypto'
 import { createServer } from 'node:http'
-import { buildHome } from '@pavedroads/company-specs/words'
+import { sharedBuild } from '@pavedroads/company-specs/words'
 import type { Account } from '../requests.ts'
 import { checkOf } from '../table.ts'
 import { account } from './people.ts'
@@ -11,10 +11,8 @@ type Commit = { sha: string, tree: Tree, parent?: string, date: string, message?
 export type Repo = { id: number, commits: Map<string, Commit>, branches: Record<string, string>, activity: any[], pulls: any[], runs: any[], checks: any[], issues: any[], proofs: Record<string, any[]>, events: Record<number, any[]>, private?: boolean, born?: Record<string, string> }
 /** The version of the shared build that every test begins with. */
 export const BUILD = 'v1.3.0'
-/** The first name of the shared build, up to v1.1.0. It goes when nothing in production was signed under it any more. */
-export const FIRST_HOME = 'workflows'
 /** The file with our own check, as every repository has it. */
-export const ci = (file: string, beside = ''): string => `on: {pull_request: {}}\njobs:\n  ours: {uses: pavedroads/${buildHome(BUILD)}/.github/workflows/${file}.yml@${BUILD}${beside}}\n`
+export const ci = (file: string, beside = ''): string => `on: {pull_request: {}}\njobs:\n  ours: {uses: pavedroads/${sharedBuild}/.github/workflows/${file}.yml@${BUILD}${beside}}\n`
 const sha = (text: string): string => createHash('sha1').update(text).digest('hex')
 const who = (actor: string | Account): Account => typeof actor === 'string' ? account(actor) : actor
 
@@ -90,7 +88,7 @@ export class FakeGitHub {
   }
   green(name: string, head: string, file: 'app' | 'tool' | 'repository', version = BUILD, more: any = {}) {
     const repo = this.repos.get(name)!, [branch] = Object.entries(repo.branches).find(([, id]) => id === head) ?? []
-    repo.runs.push({ id: ++this.#n, head_sha: head, head_branch: branch, head_repository: { id: repo.id, full_name: `pavedroads/${name}` }, created_at: new Date().toISOString(), event: 'pull_request', path: '.github/workflows/ci.yml', status: 'completed', conclusion: 'success', referenced_workflows: [{ path: `pavedroads/${buildHome(version)}/.github/workflows/${file}.yml@${version}`, ref: `refs/tags/${version}` }], ...more })
+    repo.runs.push({ id: ++this.#n, head_sha: head, head_branch: branch, head_repository: { id: repo.id, full_name: `pavedroads/${name}` }, created_at: new Date().toISOString(), event: 'pull_request', path: '.github/workflows/ci.yml', status: 'completed', conclusion: 'success', referenced_workflows: [{ path: `pavedroads/${sharedBuild}/.github/workflows/${file}.yml@${version}`, ref: `refs/tags/${version}` }], ...more })
   }
   /** Squash and merge, as we do. Gives back the commit on main. */
   merge(name: string, number: number, actor = 'pavedroads-platform[bot]'): string {

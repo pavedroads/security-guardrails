@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
+import { sharedBuild } from '@pavedroads/company-specs/words'
 import { Visit } from '../rehearse.ts'
 import type { Account } from '../requests.ts'
 import { cameThrough } from '../world.ts'
 import { StandInKey } from '../stand-in-key.ts'
 import { ADDRESS, IMAGE, PAVE, SEED, begin, cell, played, withKeys } from './begin.ts'
-import { BUILD, FIRST_HOME, ci, type FakeGitHub } from './fake-github.ts'
-import { account, files, older, teamText, workFiles } from './people.ts'
+import { BUILD, ci, type FakeGitHub } from './fake-github.ts'
+import { account, files, teamText, workFiles } from './people.ts'
 
 describe('Every yes is given on our own page with the second factor', () => {
   test('a rehearsal from the pull request to the check', async t => {
@@ -461,14 +462,16 @@ describe('Somebody else reads the last version of every change', () => {
     await sofia.yes(`product-api-refunds/${number}`, s.key('sofia-marques'))
     assert.deepEqual([s.github.check('product-api-refunds', next).conclusion, /has changed/.test(s.github.check('product-api-refunds', next).output.title)], ['neutral', false])
   })
-  test('another size ends the yes, and a text that changed is not signed', async t => {
+  test('another size ends the yes, and nobody says yes or no to a text that changed', async t => {
     const s = await begin(t, played()), { number, head } = s.change('an-owner')
     s.github.repos.get('product-api-refunds')!.pulls[0].labels = [{ name: 'patch' }]
     await s.approval.round()
     const sofia = await s.visitor('sofia-marques'), before = await sofia.page(`product-api-refunds/${number}`)
     s.github.repos.get('product-api-refunds')!.pulls[0].labels = [{ name: 'major' }]
-    const late = await sofia.ask('POST', `/requests/${before.id}/ask`, { digest: before.digest })
-    assert.deepEqual([late.status, JSON.parse(late.text).say], [409, 'This has changed since you opened it. Look again.'])
+    for (const what of ['ask', 'no']) {
+      const late = await sofia.ask('POST', `/requests/${before.id}/${what}`, { digest: before.digest, reason: 'The size is wrong' })
+      assert.deepEqual([late.status, JSON.parse(late.text).say], [409, 'This has changed since you opened it. Look again.'], what)
+    }
     await sofia.yes(`product-api-refunds/${number}`, s.key('sofia-marques'))
     assert.equal(s.github.check('product-api-refunds', head).conclusion, 'neutral')
     s.github.repos.get('product-api-refunds')!.pulls[0].labels = [{ name: 'minor' }]
@@ -497,7 +500,7 @@ describe('Our own check comes first', () => {
   const TRIES: [string, (g: FakeGitHub, head: string) => string | void, RegExp][] = [
     ['missing', () => {}, /has not run on this commit/], ['red', (g, h) => g.green('product-api-refunds', h, 'app', BUILD, { conclusion: 'failure' }), /is red: it failed/],
     ['still running', (g, h) => g.green('product-api-refunds', h, 'app', BUILD, { status: 'in_progress', conclusion: null }), /still running/], ['skipped', (g, h) => g.green('product-api-refunds', h, 'app', BUILD, { conclusion: 'skipped' }), /is red: skipped/],
-    ['an old version', (g, h) => g.green('product-api-refunds', h, 'app', 'v1.1.0'), /in a version that counts: v1\.3\.0/], ['another check of ours', (g, h) => g.green('product-api-refunds', h, 'repository'), /does not call app\.yml/],
+    ['an old version', (g, h) => g.green('product-api-refunds', h, 'app', 'v1.2.0'), /in a version that counts: v1\.3\.0/], ['another check of ours', (g, h) => g.green('product-api-refunds', h, 'repository'), /does not call app\.yml/],
     ['a branch', (g, h) => g.green('product-api-refunds', h, 'app', BUILD, { referenced_workflows: [{ path: 'pavedroads/platform-workflows/.github/workflows/app.yml@main', ref: 'refs/heads/main' }] }), /does not call app\.yml/],
     ['another workflow', (g, h) => g.green('product-api-refunds', h, 'app', BUILD, { path: '.github/workflows/other.yml' }), /has not run/],
     ['a call that never runs, beside a green job', skipped(', if: false'), /Something can skip our own check/], ['a call that waits for another job', skipped(', needs: mine'), /Something can skip our own check/],
@@ -515,14 +518,13 @@ describe('Our own check comes first', () => {
     assert.equal(s.github.check('product-api-refunds', head).status, 'in_progress')
     assert.match(s.github.check('product-api-refunds', head).output.title.replaceAll('\\', ''), says)
   })
-  // The shared build had another name up to v1.1.0. Security keeps such a version on the list while something that it made still runs.
-  for (const [home, version, counts] of [[FIRST_HOME, 'v1.1.0', true], ['platform-workflows', 'v1.1.0', false], [FIRST_HOME, BUILD, false]] as const) test(`${version} on the list, called as ${home}: ${counts ? 'it counts' : 'nobody ever brought that out'}`, async t => {
+  for (const [home, version, counts] of [[sharedBuild, 'v1.4.0', true], ['product-api-evil', 'v1.4.0', false]] as const) test(`v1.4.0 is on the list too, and app.yml comes from ${home}: ${counts ? 'it counts' : 'it is not ours'}`, async t => {
     const s = await begin(t, played()), uses = `pavedroads/${home}/.github/workflows/app.yml@${version}`
-    s.github.push('security-guardrails', 'main', 'x', { 'build-versions.yaml': `app: [v1.1.0, ${BUILD}]\n` }); s.github.push('product-api-refunds', 'main', 'x', { '.github/workflows/ci.yml': `jobs: {ours: {uses: ${uses}}}\n` }); s.approval.around.forget()
+    s.github.push('security-guardrails', 'main', 'x', { 'build-versions.yaml': `app: [${BUILD}, v1.4.0]\n` }); s.github.push('product-api-refunds', 'main', 'x', { '.github/workflows/ci.yml': `jobs: {ours: {uses: ${uses}}}\n` }); s.approval.around.forget()
     const head = s.github.push('product-api-refunds', 'x', 'an-owner', { 'src/server.ts': 'two\n' })
     s.github.green('product-api-refunds', head, 'app', version, { referenced_workflows: [{ path: uses, ref: `refs/tags/${version}` }] }); s.github.pull('product-api-refunds', 'x', 'an-owner')
     await s.approval.round()
-    assert.equal(/does not call app\.yml in a version that counts: v1\.1\.0, v1\.3\.0/.test(s.github.check('product-api-refunds', head).output.title), !counts, s.github.check('product-api-refunds', head).output.title)
+    assert.equal(/does not call app\.yml in a version that counts: v1\.3\.0, v1\.4\.0/.test(s.github.check('product-api-refunds', head).output.title), !counts, s.github.check('product-api-refunds', head).output.title)
   })
 })
 
@@ -1046,8 +1048,8 @@ describe('A practice app', () => {
     assert.deepEqual([one, two, three].map(c => s.github.check(TEA, c.head).conclusion ?? s.github.check(TEA, c.head).status), ['neutral', 'in_progress', 'in_progress'])
     assert.match(s.github.check(TEA, two.head).output.title, /Amara or Daniel can read the line that/)
   })
-  test('A repository that only looks like practice is none: the name of the app in company-org counts, whatever its repository is called', async t => {
-    const s = await begin(t, { 'repositories.yaml': `product-api-practice-tea: {team: checkout, was: ${older('product-api-practice-tea')[1]}}\nproduct-api-refunds: checkout\n` }), says = (name: string, head: string): string => { const c = s.github.check(name, head); return `${c.conclusion ?? c.status}: ${c.output.title}` }
+  test('A repository that only looks like practice is none: the name of the app in company-org counts', async t => {
+    const s = await begin(t, { 'repositories.yaml': 'product-api-practice-tea: checkout\nproduct-api-refunds: checkout\n' }), says = (name: string, head: string): string => { const c = s.github.check(name, head); return `${c.conclusion ?? c.status}: ${c.output.title}` }
     const names = ['product-api-practice-tea', 'practice-evil', 'product-api-practice-other', 'product-web-loyalty'], heads = names.map(name => { s.github.repo(name); return s.change('an-owner', 'one', { 'src/a.ts': 'a\n' }, name).head })
     await s.approval.round()
     assert.equal(says(names[0]!, heads[0]!), 'neutral: Practice: an-owner wrote it. This is a practice app.')

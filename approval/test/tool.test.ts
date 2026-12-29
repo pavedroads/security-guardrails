@@ -36,7 +36,7 @@ async function asked(t: any, org: Record<string, string>, more: { app?: string, 
     },
     order: async () => 'a paper', hurry: async () => 'a paper',
   }
-  const s = await begin(t, org, { pave: fake, production: (github, a) => production({ github, numbers: app => a.desk.numbers(app), keep: a.keep, address: ADDRESS, store: store.registry, key, check, organisation: 'pavedroads', app: 6385411 }) })
+  const s = await begin(t, org, { pave: fake, production: (github, a) => production({ github, numberOf: app => a.desk.numberOf(app), keep: a.keep, address: ADDRESS, store: store.registry, key, check, organisation: 'pavedroads', app: 6385411 }) })
   s.github.repo(app, { 'README.md': 'one\n' })
   const repo = s.github.repos.get(app)!
   repo.branches['tags%2Fv1.0.0'] = repo.branches.main!
