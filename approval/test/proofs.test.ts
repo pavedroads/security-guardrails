@@ -18,7 +18,7 @@ test('our copy of an image counts when the workflow on main signed it, and no ot
   for (const wrong of [{ signers: [workflow('platform-images', 'copy.yml', 'a-branch')] }, { signers: [workflow('platform-images', 'other.yml', 'main')] }, { signers: [] }, { repository: 'product-api-refunds' }, { branch: 'a-branch' }, { type: BUILD_RECORD }])
     await assert.rejects(copy({ ...right, ...wrong }), NoProof, JSON.stringify(wrong))
 })
-test('Somebody takes the old name: GitHub\'s number of the repository has to be the right one too', async () => {
+test('Somebody else had the name of the repository: GitHub\'s number of it has to be the right one too', async () => {
   const copy = signed('copy'), right = { type: COPY, signers: [workflow('platform-images', 'copy.yml', 'main')], repository: 'platform-images', branch: 'main' }
   assert.equal((await copy({ ...right, number: '1510823454' })).repository, 'platform-images')
   for (const number of ['1510925773', '1', '']) await assert.rejects(copy({ ...right, number }), (error: Error) => error instanceof NoProof && /signed in another repository with the name platform-images$/.test(error.message), number)

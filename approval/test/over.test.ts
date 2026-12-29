@@ -5,7 +5,7 @@ import type { Pave } from '../calls.ts'
 import { makeSheet, sheetOf } from '../sheet.ts'
 import { PAVE, begin, cell, played, withKeys } from './begin.ts'
 import type { Account } from '../requests.ts'
-import { OLDER, account, older, workFiles } from './people.ts'
+import { account, workFiles } from './people.ts'
 
 type S = Awaited<ReturnType<typeof begin>>
 /** The page as a person reads it: its words without the tags, and where its links lead. */
@@ -16,9 +16,9 @@ const open = async (s: S, who: string, path: string): Promise<{ status: number, 
 const AT = '\\d\\d:\\d\\d UTC on \\d+ \\w+', RECORDS = 'http://portal.pavedroads.localhost:7080/records'
 const yes = async (s: S, who: string, request: string): Promise<string> => (await s.visitor(who)).yes(request, s.key(who))
 /** A change in refunds that Leila wrote and Sofia agreed to. */
-async function agreed(t: any, org = played(), repository = 'product-api-refunds') {
-  const s = await begin(t, org), one = s.change('an-owner')
-  await s.approval.round(); await yes(s, 'sofia-marques', `${repository}/1`)
+async function agreed(t: any) {
+  const s = await begin(t, played()), one = s.change('an-owner')
+  await s.approval.round(); await yes(s, 'sofia-marques', 'product-api-refunds/1')
   return { ...s, ...one }
 }
 
@@ -112,16 +112,6 @@ describe('A request that is over', () => {
     await s.approval.round(); await yes(s, 'sofia-marques', 'team-checkout/1')
     s.github.repos.delete('team-checkout'); const now = Date.now.bind(Date); t.mock.method(Date, 'now', () => now() + 61_000); await s.approval.round()
     assert.match((await open(s, 'owen-price', 'team-checkout/1')).says, new RegExp(`^Read a change in team-checkout Not open here\\. No open request has this name\\. It may be merged or closed already\\. .*Sofia said yes at ${AT}`))
-  })
-  test('its repository got another name since then: the old address leads there, and the text is the one that was signed', async t => {
-    const NEW = 'product-api-refunds', [, OLD] = older(NEW), s = await agreed(t, played({ 'repositories.yaml': OLDER }), OLD)
-    s.github.merge(OLD, 1); await s.approval.round()
-    s.github.push('company-org', 'main', 'an-owner', { 'repositories.yaml': OLDER.replace(`${OLD}: checkout`, `${NEW}: {team: checkout, was: ${OLD}}`) }); s.github.rename(OLD, NEW); s.approval.around.forget()
-    const now = Date.now.bind(Date); t.mock.method(Date, 'now', () => now() + 61_000); await s.approval.round()
-    assert.equal((await (await s.visitor('sofia-marques')).ask('GET', `/requests/${OLD}/1`)).headers.location, `/requests/${NEW}/1`)
-    const { says, links } = await open(s, 'sofia-marques', `${NEW}/1`)
-    assert.match(says, new RegExp(`^Read a change in ${OLD} Merged at .* Repository ${OLD}, team checkout .*Sofia said yes at`))
-    assert.deepEqual(links, [`https://github.com/pavedroads/${NEW}/pull/1/files`])
   })
 })
 

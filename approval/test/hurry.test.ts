@@ -7,7 +7,7 @@ import { Hurry } from '../hurry.ts'
 import type { Visit } from '../rehearse.ts'
 import type { StandInKey } from '../stand-in-key.ts'
 import { IMAGE, PAVE, begin, cell, played } from './begin.ts'
-import { OLDER, files, older, teamText } from './people.ts'
+import { files, teamText } from './people.ts'
 
 const OTHER = `sha256:${'b'.repeat(64)}`
 /** One approval service, a Pave that only listens, and an image that the clusters run. */
@@ -26,7 +26,7 @@ async function hour(t: any, org: Record<string, string> = {}) {
     order: async list => { if (it.unsigned) throw new Error('the key service answers 503'); return JSON.stringify({ to: 'people', ...list, paper: ++papers }) }, hurry: async order => JSON.stringify({ to: 'pave', ...order }),
   }
   const s = await begin(t, played(org), { pave, production: () => ({ look: async () => [], own: async () => [], back: async () => undefined, permit: async (seen: Seen) => { permits.push(seen.request.cell!.image); return 'a permit' }, answer: async () => ({}), practice: async () => false }) })
-  s.github.repo(org['repositories.yaml'] === OLDER ? older('product-api-payments')[1] : 'product-api-payments')
+  s.github.repo('product-api-payments')
   s.github.repo('platform-clusters')
   s.github.repo('platform-agents', { 'upkeep/agent.yaml': 'name: upkeep\nlevels: {versions: {checkout: 2}}\n' })
   s.github.push('platform-deployments', 'main', PAVE, { 'apps/payments/production.yaml': cell('production', { app: 'payments', version: 'v2.0.0', image: `"${OTHER}"` }), 'apps/payments/staging.yaml': cell('staging', { app: 'payments', version: 'v2.0.0', image: `"${OTHER}"` }) })
@@ -311,7 +311,9 @@ describe('Going back and stopping wait for nobody', () => {
     await s.approval.round()
     await assert.rejects((await s.person('sofia-marques')).yes(release.id), /Security has blocked this image/)
     assert.deepEqual([s.permits, s.heard.map(h => [h.order, h.about, h.app, h.rehearsal])], [[], [['block', OTHER, 'payments', true]]])
-    assert.equal(s.issues('product-api-payments')[0].title, 'An image was blocked (rehearsal)')
+    const [issue] = s.issues('product-api-payments')
+    assert.deepEqual([issue.title, issue.state], ['An image was blocked (rehearsal)', 'open'])
+    assert.match(issue.body, /Security blocked the image of payments v2\.0\.0, in a hurry/)
     // Tom from Platform may be the first one, but then one from Security has to follow.
     const tom = await s.person('tom-okafor')
     assert.equal((await tom.touch(to!)).say, 'Your yes is kept. One more has to say it.')
@@ -319,35 +321,21 @@ describe('Going back and stopping wait for nobody', () => {
     assert.equal((await (await s.person('daniel-cho')).touch(to!)).say, 'It is over. The rest goes its way.')
     await s.approval.round()
     await (await s.person('sofia-marques')).yes(release.id)
-    assert.deepEqual(s.permits, [OTHER])
+    assert.deepEqual([s.permits, issue.state, issue.said.length], [[OTHER], 'closed', 1])
   })
-  test('the repository of an app gets another name in between: its team is called where the app lives, and the issue from before closes too', async t => {
-    const s = await hour(t, { 'repositories.yaml': OLDER }), [, OLD] = older('product-api-payments'), amara = await s.person('amara-mensah'), at = `/hurry/block/${'b'.repeat(64)}`
-    await amara.touch(at); await s.later()
-    assert.deepEqual(s.issues(OLD).map(i => [i.title, i.state]), [['An image was blocked (rehearsal)', 'open']])
-    s.github.push('company-org', 'main', 'an-owner', { 'repositories.yaml': OLDER.replace(`${OLD}: checkout`, `product-api-payments: {team: checkout, was: ${OLD}}`) }); s.approval.around.forget(); await s.approval.round()
-    s.github.rename(OLD, 'product-api-payments')
-    assert.match(await amara.page('/hurry/1'), /Take the block from payments v2\.0\.0/)
-    await amara.touch('/hurry/1'); await (await s.person('tom-okafor')).touch('/hurry/1'); await s.later()
-    const [first] = s.issues('product-api-payments')
-    assert.deepEqual([first.state, first.said.length], ['closed', 1])
-    await amara.touch(at); await s.later()
-    assert.deepEqual(s.issues('product-api-payments').map(i => i.state), ['closed', 'open'], 'the next one is opened where the app lives now')
-    assert.match(s.issues('product-api-payments')[1].body, /Security blocked the image of payments v2\.0\.0, in a hurry/, 'and people read the name of the app')
-  })
-  test('that was not me, said after the repository got another name: the yes from before is stopped', async t => {
-    const s = await hour(t, { 'repositories.yaml': OLDER }), [, OLD] = older('product-api-refunds'), sofia = await s.person('sofia-marques'), { number, head } = s.change('an-owner')
-    await s.approval.round(); await sofia.yes(`${OLD}/${number}`)
-    assert.equal(s.github.check(OLD, head).conclusion, 'neutral')
-    s.github.push('company-org', 'main', 'an-owner', { 'repositories.yaml': OLDER.replace(`${OLD}: checkout`, `product-api-refunds: {team: checkout, was: ${OLD}}`) }); s.approval.around.forget(); await s.approval.round()
-    s.github.rename(OLD, 'product-api-refunds')
+  for (const changed of [false, true]) test(`that was not me, for a yes in the repository of an app: it stops${changed ? ', also what came after that yes' : ', and one no is enough'}`, async t => {
+    const s = await hour(t), HOME = 'product-api-refunds', sofia = await s.person('sofia-marques'), { number, head } = s.change('an-owner')
+    await s.approval.round(); await sofia.yes(`${HOME}/${number}`)
+    assert.equal(s.github.check(HOME, head).conclusion, 'neutral')
+    const now = changed ? s.github.push(HOME, 'a-branch', 'an-owner', { 'src/server.ts': 'and one more\n' }) : head
+    if (changed) { s.github.green(HOME, now, 'app'); await s.approval.round() }
     const id = /href="\/not-me\/(\d+)"/.exec(await sofia.page('/not-me'))![1]
     assert.equal(JSON.parse((await sofia.v.ask('POST', `/not-me/${id}`, {})).text).say, 'It has stopped. Security is called.')
     await s.approval.round()
-    const { conclusion, output } = s.github.check('product-api-refunds', head)
+    const { conclusion, output } = s.github.check(HOME, now)
     assert.deepEqual([conclusion, output.title], ['failure', 'Sofia said no: The yes with this name was not theirs'])
-    assert.equal(s.approval.keep.wasLetIn('product-api-refunds', number, head), undefined)
-    assert.equal(s.approval.keep.db.prepare("SELECT count(*) AS n FROM answers WHERE answer = 'no'").get()!.n, 1, 'one no is enough for both names')
+    assert.equal(s.approval.keep.wasLetIn(HOME, number, head), undefined)
+    assert.deepEqual(s.approval.keep.db.prepare("SELECT request, head FROM answers WHERE answer = 'no' ORDER BY rowid").all().map(a => [a.request, a.head]), (changed ? [head, now] : [head]).map(one => [`refunds/${number}`, one]))
   })
   test('whoever answers for an agent is called when it was paused, and Security beside them', async t => {
     const s = await hour(t), leila = await s.person('leila-haddad')

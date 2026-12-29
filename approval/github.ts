@@ -18,7 +18,6 @@ export class GitHub {
   readonly #give: (repository: string, rights: Rights) => Promise<{ token: string, expires_at: string }>
   readonly #tokens = new Map<string, { token: string, until: number }>()
   readonly #known = new Map<string, { mark: string, answer: Answer }>()
-  readonly #none = new Map<string, number>()
   /** When we asked about a commit for the first time. */
   readonly #met = new Map<string, number>()
   #installation = 0
@@ -26,8 +25,6 @@ export class GitHub {
   left = 5000
   /** What time it is there. */
   readonly clock = new Clock()
-  /** What a repository can be called there right now, the likeliest name first. Whoever knows our list of apps says it (`onGitHub` in company.ts). */
-  names: (repository: string) => string[] = repository => [repository]
 
   /** `jwt` is the pass of the App itself. Whoever may not have it brings `give`, and gets its tokens from somebody else (counter.ts). */
   constructor(options: { address?: string, organisation: string, jwt?: () => Promise<string>, give?: (repository: string, rights: Rights) => Promise<{ token: string, expires_at: string }> }) {
@@ -48,26 +45,13 @@ export class GitHub {
     return answer
   }
 
-  /** For one repository, or for a few public questions about the organisation when no repository is named. `name`: what GitHub calls the repository now.
-   *  GitHub gives a token only for the name of today. So the first name with a token is the right one, and the question goes to that one too. */
-  async token(repository: string, rights: Rights): Promise<{ token: string, name: string }> {
-    const names = this.names(repository)
-    let no: unknown
-    for (const name of names) {
-      const key = `${name} ${JSON.stringify(rights)}`, had = this.#tokens.get(key)
-      if (had && had.until > Date.now()) return { token: had.token, name }
-      if ((this.#none.get(key) ?? 0) > Date.now()) continue
-      try {
-        const said = await this.#give(name, rights)
-        this.#tokens.set(key, { token: said.token, until: Date.parse(said.expires_at) - 600_000 })
-        return { token: said.token, name }
-      } catch (error) {
-        if (!(error instanceof Said) || error.status !== 422) throw error
-        no ??= error
-        if (names.length > 1) this.#none.set(key, Date.now() + 10_000)        // it comes within a minute, so we ask for it again soon, and not with each question
-      }
-    }
-    throw no ?? new Said(`GitHub has no ${repository} for us right now`, 422)
+  /** For one repository, or for a few public questions about the organisation when no repository is named. */
+  async token(repository: string, rights: Rights): Promise<string> {
+    const key = `${repository} ${JSON.stringify(rights)}`, had = this.#tokens.get(key)
+    if (had && had.until > Date.now()) return had.token
+    const said = await this.#give(repository, rights)
+    this.#tokens.set(key, { token: said.token, until: Date.parse(said.expires_at) - 600_000 })
+    return said.token
   }
 
   /** Asks GitHub for a token, with the pass of the App. */
@@ -88,8 +72,8 @@ export class GitHub {
 
   /** Asks only for what is new: GitHub answers "the same as before" for nothing. */
   async get(repository: string, path: string, options: { accept?: string, rights?: Rights, missing?: true } = {}): Promise<Answer> {
-    const { token, name } = await this.token(repository, options.rights ?? READ)
-    const address = path.startsWith('/') ? path : `/repos/${this.#organisation}/${name}/${path}`, key = `${options.accept ?? ''} ${address}`, known = this.#known.get(key)
+    const address = path.startsWith('/') ? path : `/repos/${this.#organisation}/${repository}/${path}`, key = `${options.accept ?? ''} ${address}`
+    const known = this.#known.get(key), token = await this.token(repository, options.rights ?? READ)
     const answer = await this.#ask('GET', address, `Bearer ${token}`, undefined, { ...(options.accept ? { accept: options.accept } : {}), ...(known ? { 'if-none-match': known.mark } : {}) })
     if (answer.status === 304 && known) return { ...known.answer, same: true }
     const text = await answer.text()
@@ -127,7 +111,7 @@ export class GitHub {
 
   /** Every repository that this App may see. */
   async everyRepository(): Promise<{ id: number, name: string, archived: boolean, disabled: boolean, private: boolean, default_branch: string }[]> {
-    const out: any[] = [], token = `Bearer ${(await this.token('', { metadata: 'read' })).token}`
+    const out: any[] = [], token = `Bearer ${await this.token('', { metadata: 'read' })}`
     for (let page = 1; ; page++) {
       const answer = await this.#ask('GET', `/installation/repositories?per_page=100&page=${page}`, token), said = await answer.json() as any
       if (!answer.ok) throw new Said(`GitHub does not list our repositories: ${answer.status}`, answer.status)
@@ -137,8 +121,7 @@ export class GitHub {
   }
 
   async send(method: 'POST' | 'PATCH', repository: string, path: string, body: object, rights: Rights): Promise<any> {
-    const { token, name } = await this.token(repository, rights)
-    const answer = await this.#ask(method, `/repos/${this.#organisation}/${name}/${path}`, `Bearer ${token}`, body), text = await answer.text()
+    const answer = await this.#ask(method, `/repos/${this.#organisation}/${repository}/${path}`, `Bearer ${await this.token(repository, rights)}`, body), text = await answer.text()
     if (!answer.ok) throw new Said(`GitHub answers ${answer.status} to ${method} ${path}: ${text.slice(0, 300)}`, answer.status)
     return JSON.parse(text)
   }

@@ -11,10 +11,8 @@ export type LetIn = { repository: string, number: number, head: string, title: s
 
 const now = (): string => new Date().toISOString()
 
-/** An app stands here under its one name, whatever its repository is called. So a repository can get another name, and no line in here changes: what somebody said counts on, and nobody is asked twice.
- *  `name`: a repository, alone or with a number or a commit behind it. */
+/** What belongs to an app stands here under the name of the app, and not under that of its repository. `name`: a repository, alone or with a number or a commit behind it. */
 export const kept = (name: string): string => { const [repository = '', ...rest] = name.split('/'); return [appOf(repository) ?? repository, ...rest].join('/') }
-const marks = (all: string[]): string => all.map(() => '?').join(', ')
 
 export class Keep {
   readonly db: DatabaseSync
@@ -40,14 +38,14 @@ export class Keep {
   answered(a: Omit<Answer, 'at'>, text: string, proof: object) {
     this.db.prepare('INSERT INTO answers VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)').run(kept(a.request), a.digest, a.head, a.account, a.standIn ? 1 : 0, a.answer, a.reason, text, JSON.stringify(proof), now())
   }
-  /** The last word of each person about exactly this text. Two digests: the same text, with each of two names of its repository. */
-  answers(request: string, ...digests: string[]): Answer[] {
-    const all = this.db.prepare(`SELECT * FROM answers WHERE request = ? AND digest IN (${marks(digests)}) AND void IS NULL ORDER BY at, rowid`).all(kept(request), ...digests) as any[]
+  /** The last word of each person about exactly this text. */
+  answers(request: string, digest: string): Answer[] {
+    const all = this.db.prepare('SELECT * FROM answers WHERE request = ? AND digest = ? AND void IS NULL ORDER BY at, rowid').all(kept(request), digest) as any[]
     return [...new Map(all.map(a => [a.account, { ...a, standIn: a.stand_in === 1 } as Answer])).values()]
   }
   /** Everybody who said yes to this request before it became what it is now, and has not answered since. */
-  earlier(request: string, ...digests: string[]): Earlier[] {
-    const all = this.db.prepare("SELECT * FROM answers WHERE request = ? AND answer = 'yes' ORDER BY at, rowid").all(kept(request)) as any[], now = new Set(this.answers(request, ...digests).map(a => a.account))
+  earlier(request: string, digest: string): Earlier[] {
+    const all = this.db.prepare("SELECT * FROM answers WHERE request = ? AND answer = 'yes' ORDER BY at, rowid").all(kept(request)) as any[], now = new Set(this.answers(request, digest).map(a => a.account))
     return [...new Map(all.filter(a => !now.has(a.account)).map(a => [a.account, { account: a.account, head: a.head, at: a.at, text: a.text, taken: a.void !== null } as Earlier])).values()]
   }
   /** All that was ever said about a request, the newest text first. For whoever comes back when it is over. */

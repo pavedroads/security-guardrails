@@ -8,7 +8,7 @@ import { production, readPermits } from '../production.ts'
 import { pae } from '../statement.ts'
 import { ADDRESS, PAVE, begin, cell, played, withKeys } from './begin.ts'
 import { fakeRegistry } from './fake-registry.ts'
-import { OLDER, REPOSITORIES, company, older, workFiles } from './people.ts'
+import { REPOSITORIES, company, workFiles } from './people.ts'
 
 const { privateKey, publicKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' }), pem = publicKey.export({ type: 'spki', format: 'pem' }) as string
 const key = { sign: async (bytes: Buffer) => ecdsa('sha256', bytes, privateKey), publicKey: async () => pem }
@@ -35,14 +35,14 @@ async function pave(t: any, list: unknown[], org = played()) {
     order: async () => 'a paper', hurry: async () => 'a paper',
   }
   const tool = store.image('pavedroads/look', { layers: ['look'] })
-  const s = await begin(t, org, { pave: fake, production: (github, a) => production({ github, numbers: app => a.desk.numbers(app), keep: a.keep, address: ADDRESS, store: store.registry, key, check: async () => { throw new Error('nothing to check') }, organisation: 'pavedroads', app: 6385411, lookTool: tool }) })
+  const s = await begin(t, org, { pave: fake, production: (github, a) => production({ github, numberOf: app => a.desk.numberOf(app), keep: a.keep, address: ADDRESS, store: store.registry, key, check: async () => { throw new Error('nothing to check') }, organisation: 'pavedroads', app: 6385411, lookTool: tool }) })
   await s.approval.round()
   return { ...s, it, store, tool, state: (record: string) => s.approval.desk.open.get(record)?.title }
 }
 
 /** What Pave opens when an app has ended: its files go, and its line in company-org says since when. */
-async function ending(t: any, app: string, more: { agreed?: boolean, files?: Record<string, string | undefined>, line?: string, record?: string, before?: string } = {}) {
-  const s = await pave(t, [asks.retire]), record = more.record ?? 'R-1110', home = `product-api-${app}`, line = more.before ?? `${home}: checkout\n`, list = more.before ? OLDER.replace(`${older(home)[1]}: checkout\n`, line) : REPOSITORIES.includes(line) ? REPOSITORIES : REPOSITORIES + line
+async function ending(t: any, app: string, more: { agreed?: boolean, files?: Record<string, string | undefined>, line?: string, record?: string } = {}) {
+  const s = await pave(t, [asks.retire]), record = more.record ?? 'R-1110', home = `product-api-${app}`, line = `${home}: checkout\n`, list = REPOSITORIES.includes(line) ? REPOSITORIES : REPOSITORIES + line
   s.github.push('company-org', 'main', PAVE, { 'repositories.yaml': list })
   s.github.push('platform-deployments', 'main', PAVE, Object.fromEntries(['development', 'staging', 'production'].map(e => [`apps/${app}/${e}.yaml`, cell(e, { app })])))
   s.approval.around.forget()
@@ -101,26 +101,16 @@ describe('Somebody opens the page of a run record that no round has met yet', ()
   })
 })
 
-describe('An ask names the app, whatever its repository is called', () => {
-  const [, OLD] = older('product-api-refunds'), BEFORE = `${OLD}: checkout`, org = (line: string) => played({ 'repositories.yaml': OLDER.replace(BEFORE, line) }), RENAMED = `product-api-refunds: {team: checkout, was: ${OLD}}`
-  test('the app, its repository and the name from before mean the same, and the sheet is the same to the letter', () => {
-    const old = askRequest(asks.look, company(org(BEFORE)))!
-    for (const app of ['refunds', 'product-api-refunds']) for (const kind of ['look', 'secret', 'run', 'goOn', 'retire'] as const) {
-      const was = askRequest(asks[kind], company(org(BEFORE)))!, now = askRequest({ ...asks[kind], app }, company(org(RENAMED)))!
-      assert.deepEqual([now.sheet.digest, now.ask!.app, now.repository, now.change.repository, now.change.problems], [was.sheet.digest, 'refunds', 'product-api-refunds', 'product-api-refunds', []], `${kind} of ${app}`)
+describe('An ask names the app or its repository', () => {
+  test('both mean the same, and the sheet is the same to the letter', () => {
+    for (const kind of ['look', 'secret', 'run', 'goOn', 'retire'] as const) {
+      const [one, other] = ['refunds', 'product-api-refunds'].map(app => askRequest({ ...asks[kind], app }, company())!) as [any, any]
+      assert.match(one.sheet.text, /^App: refunds, team checkout$/m, kind)
+      assert.deepEqual([other.sheet, other.ask.app, other.repository, other.change.repository, other.change.problems], [one.sheet, 'refunds', 'product-api-refunds', 'product-api-refunds', []], kind)
     }
-    assert.match(old.sheet.text, /^App: refunds, team checkout$/m)
-    for (const app of ['product-web-refunds', 'loyalty', 'product-api-loyalty']) assert.match(askRequest({ ...asks.look, app }, company(org(RENAMED)))!.change.problems!.join(), new RegExp(`${app} does not stand in the list of repositories`))
   })
-  test('a yes to an ask counts on when the repository gets its new name, and who may give it stays the same', async t => {
-    const s = await pave(t, [asks.goOn, asks.secret], org(BEFORE))
-    await (await s.visitor('sofia-marques')).yes('R-1077', s.key('sofia-marques'))
-    s.github.push('company-org', 'main', 'an-owner', { 'repositories.yaml': OLDER.replace(BEFORE, RENAMED) }); s.github.rename(OLD, 'product-api-refunds'); s.approval.around.forget()
-    await s.approval.round()
-    assert.deepEqual(s.it.answers.map(a => [a.record, a.answer, a.by]), [['R-1077', 'yes', ['sofia-marques']]])
-    await assert.rejects((await s.visitor('leila-haddad')).yes('R-1107', s.key('leila-haddad')), /No\. You asked for it\. Sofia, Yuki, Owen, Marta, Ravi or Chloe can say yes\./)
-    await (await s.visitor('owen-price')).yes('R-1107', s.key('owen-price')); await s.approval.round()
-    assert.deepEqual(s.it.answers.map(a => a.record), ['R-1077', 'R-1107'])
+  test('another front or another app is not in the list, and nobody can agree to it', () => {
+    for (const app of ['product-web-refunds', 'app-api-refunds', 'loyalty', 'product-api-loyalty']) assert.match(askRequest({ ...asks.look, app }, company())!.change.problems!.join(), new RegExp(`${app} does not stand in the list of repositories`))
   })
 })
 
@@ -128,13 +118,6 @@ describe('The end of an app is asked once', () => {
   test('after that yes, its files go and its line changes without another', async t => {
     const s = await ending(t, 'refunds')
     assert.deepEqual([s.files, s.line], Array(2).fill('success: Pave asked for it. Its end was agreed to already. No yes is needed.'))
-  })
-  test('its repository has another name than the app, and the yes was given before or after that', async t => {
-    const line = (app: string, more = ''): string => `product-api-${app}: {team: checkout, was: ${older(`product-api-${app}`)[1]}${more}}\n`, end = (app: string) => ending(t, app, { before: line(app), line: line(app, ', retired: 2027-03-01') })
-    const s = await end('refunds')
-    assert.deepEqual([s.files, s.line], Array(2).fill('success: Pave asked for it. Its end was agreed to already. No yes is needed.'))
-    const strange = await end('payments')
-    assert.match(`${strange.files} ${strange.line}`, /^waits: .* waits: /, 'the yes was for refunds')
   })
   test('an app for practice ends when Pave says so', async t => {
     const s = await ending(t, 'practice-tea', { agreed: false, record: 'R-1200' })

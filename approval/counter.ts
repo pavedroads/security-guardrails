@@ -7,7 +7,7 @@
 import { readFileSync } from 'node:fs'
 import { connect } from 'node:net'
 import { DatabaseSync } from 'node:sqlite'
-import { appJwt, GitHub, type Rights, Said } from './github.ts'
+import { appJwt, GitHub, type Rights } from './github.ts'
 import { openKeys, signAsApp } from './keys.ts'
 
 export type Parts = { token: (repository: string, rights: Rights) => Promise<{ token: string, expires_at: string }>, past: () => object, believed: () => object, looks: () => object }
@@ -17,13 +17,7 @@ const CLOSED = ['security-scanning-results']
 
 export async function answer(question: string, parts: Parts): Promise<object> {
   const repository = /^token ([a-z0-9._-]{1,100})$/i.exec(question.trim())?.[1]
-  if (repository && !CLOSED.includes(repository.toLowerCase())) {
-    try { const { token, expires_at } = await parts.token(repository, ALARMS); return { token, expires_at } } catch (error) {
-      // GitHub gives none for a name that it does not have. Whoever asks hears that, and can ask for the other name of the same repository (github.ts).
-      if (error instanceof Said) return { no: error.message, status: error.status }
-      throw error
-    }
-  }
+  if (repository && !CLOSED.includes(repository.toLowerCase())) { const { token, expires_at } = await parts.token(repository, ALARMS); return { token, expires_at } }
   if (question.trim() === 'past') return parts.past()
   if (question.trim() === 'believed') return parts.believed()
   if (question.trim() === 'looks') return parts.looks()
@@ -53,7 +47,7 @@ export async function ask(address: string, question: string): Promise<any> {
   for await (const part of line) text += part
   if (!text) throw new Error('the counter gave no answer')
   const said = JSON.parse(text)
-  if (said.no) throw new Said(said.no, said.status ?? 0)
+  if (said.no) throw new Error(said.no)
   return said
 }
 

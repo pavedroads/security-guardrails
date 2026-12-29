@@ -1,6 +1,6 @@
 // What we look at ourselves before a yes to production counts, never at what Pave says about it. Then the permit.
 import { createHash, verify } from 'node:crypto'
-import { buildHome, isRobot, namesOf, type robots } from '@pavedroads/company-specs/words'
+import { isRobot, type robots, sharedBuild } from '@pavedroads/company-specs/words'
 import { parse } from 'yaml'
 import { isBack } from './cell-file.ts'
 import type { App } from './company.ts'
@@ -16,16 +16,16 @@ import type { Cell, Request } from './requests.ts'
 import { plain } from './sheet.ts'
 import { PERMIT, pae } from './statement.ts'
 import { type VersionAsk, versionLooks } from './tool.ts'
-import { cameThrough, companyOrgWaits, type World } from './world.ts'
+import { cameThrough, type World } from './world.ts'
 
 export const MINUTES = 30, RESULTS = 'security-scanning-results'
 /** Did one of our Apps make this commit on GitHub, signed by GitHub? A name inside a commit alone says nothing: anybody can write any name there. */
 const made = (c: any, parents: number, ...apps: (keyof typeof robots)[]): boolean => c?.commit?.verification?.verified === true && isRobot(c.committer, 'web-flow') && isRobot(c.author, ...apps) && c.parents?.length === parents
-/** `numbers`: the repositories that GitHub has under a name of this app, each with its number (desk.ts). */
 type Stored = Awaited<ReturnType<typeof besideImage>>['image']
-type Options = { github: GitHub, numbers: (app: App) => Promise<{ name: string, number: string }[]>, keep: Pick<Keep, 'fact' | 'setFact' | 'wasLetIn'>, address: string, store: Registry, key: Key, check: Checker, organisation: string, app: number, lookTool?: string, now?: () => Date }
+/** `numberOf`: GitHub's number of the repository of this app (desk.ts). */
+type Options = { github: GitHub, numberOf: (app: App) => Promise<string | undefined>, keep: Pick<Keep, 'fact' | 'setFact' | 'wasLetIn'>, address: string, store: Registry, key: Key, check: Checker, organisation: string, app: number, lookTool?: string, now?: () => Date }
 
-export function production({ github, numbers, keep, address, store, key, check, organisation, app, lookTool, now = () => new Date() }: Options): Production {
+export function production({ github, numberOf, keep, address, store, key, check, organisation, app, lookTool, now = () => new Date() }: Options): Production {
   const repo = (name: string): string => `${organisation}/${name}`
   const fine = (what: string, says: string): Proof => ({ what, says, holds: false }), holds = (what: string, says: string): Proof => ({ what, says, holds: true })
 
@@ -52,28 +52,19 @@ export function production({ github, numbers, keep, address, store, key, check, 
     return line.slice(-3, -1).reverse()
   }
 
-  const good = new Map<string, Statement>()             // a statement that was right stays right, for as long as its version of the build and the names of its repository count
-  /** Our store keeps an image under the one name of its app. The build that made it names the repository as it was called on that day. No name counts that this repository never had,
-   *  and no other repository either that somebody made later with one of them. */
+  const good = new Map<string, Statement>()             // a statement that was right stays right, for as long as its version of the build and its repository count
+  /** Our store keeps an image under the one name of its app. The build that made it names the repository of that app, and GitHub's number of it. No other name counts, and no other repository either that somebody makes with this one. */
   async function record(name: string, image: string, world: World, type: string): Promise<Statement> {
     const app = world.company.apps.get(name)
     if (!app) throw new NoProof(`${name} does not stand in our list of apps`)
-    const names = namesOf(app.repository), there = await numbers(app), number = there[0]?.number
-    if (there.length > 1) throw new NoProof(`GitHub has ${there.length} repositories for ${name}, called ${there.map(r => r.name).join(' and ')}. Until Security has looked at them, nobody can tell whose image this is`)
+    const { repository } = app, number = await numberOf(app)
     if (!number) throw new Said(`GitHub shows no repository of ${name} right now`, 422)
-    const versions = world.lists.versions.app ?? [], known = `${names} ${number} ${image} ${type} ${versions}`, had = good.get(known)
+    const versions = world.lists.versions.app ?? [], known = `${number} ${image} ${type} ${versions}`, had = good.get(known)
     if (had) return had
-    const beside = await besideImage(store, repo(name), image)
-    let no: unknown
-    for (const repository of names) {
-      try {
-        const said = await check(beside.image, beside.bundles, { type, signers: versions.map(v => workflow(buildHome(v), 'app.yml', v)), repository, number, branch: 'main' })
-        if (good.size > 500) good.clear()
-        good.set(known, said)
-        return said
-      } catch (error) { if (!(error instanceof NoProof)) throw error; no ??= error }
-    }
-    throw no
+    const beside = await besideImage(store, repo(name), image), said = await check(beside.image, beside.bundles, { type, signers: versions.map(v => workflow(sharedBuild, 'app.yml', v)), repository, number, branch: 'main' })
+    if (good.size > 500) good.clear()
+    good.set(known, said)
+    return said
   }
 
   /** An image belongs to an app only when our shared build made it from main of the repository of this very app. The name in the file alone says nothing. */
@@ -85,7 +76,7 @@ export function production({ github, numbers, keep, address, store, key, check, 
       return [fine('Built', `from ${built.repository} at ${built.commit.slice(0, 7)} on main`)]
     } catch (error) {
       if (error instanceof NoProof) return [holds('Built', `${error.message.replace(/\.$/, '')}. ${way}`)]
-      if (error instanceof Said) return [holds('Built', `GitHub does not show the repository of ${app} right now, so we don't know where this image comes from. ${companyOrgWaits(world) ?? 'We look again by ourselves'}`)]
+      if (error instanceof Said) return [holds('Built', `GitHub does not show the repository of ${app} right now, so we don't know where this image comes from. We look again by ourselves`)]
       return [holds('Built', error instanceof Missing && error.status === 404 ? `Our store has no such image of ${app} yet. The minutes after a build it is still on its way, and we look again by ourselves. If it never comes, it was not made from main of ${home}: merge the change there, and Pave brings the right image by itself` : 'We can\'t read our store right now, so we don\'t know where this image comes from. We look again by ourselves')]
     }
   }

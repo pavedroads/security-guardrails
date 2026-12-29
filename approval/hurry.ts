@@ -12,7 +12,7 @@ import { time, WIKI } from './hurry-words.ts'
 import { approvers, readers } from './judge.ts'
 import type { Keep } from './keep.ts'
 import { type Passkeys, Refused } from './passkeys.ts'
-import { digestsOf, type Lists, type Request } from './requests.ts'
+import type { Lists, Request } from './requests.ts'
 import { makeSheet, plain, type Sheet } from './sheet.ts'
 import { full, inPublic, list } from './words.ts'
 import type { Around, World } from './world.ts'
@@ -313,7 +313,7 @@ export class Hurry {
     this.#after()
     // Their no counts for the request as it stands now too, when its text has changed since the yes.
     const now = !a ? undefined : repository ? (await this.desk.one(repository, Number(number)).catch(() => undefined))?.request : this.desk.open.get(a.request)?.request
-    if (now && !digestsOf(now).includes(a.digest)) no(now.sheet.digest, now.head, now.sheet.text)
+    if (now && now.sheet.digest !== a.digest) no(now.sheet.digest, now.head, now.sheet.text)
     if (repository) await this.desk.one(repository, Number(number)).then(seen => seen && this.desk.settle(seen)).catch(() => { /* the next round does it */ })
     return e
   }
